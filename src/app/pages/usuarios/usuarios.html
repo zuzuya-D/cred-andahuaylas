@@ -1,0 +1,92 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Administración</div>
+    <h1>Usuarios</h1>
+    <p>{{ auth.rol() === 'superadmin' ? 'Cuentas técnicas y de Administrador CRED.' : 'Personal de salud y cuentas familiares del establecimiento.' }}
+      Nadie puede modificar sus propios privilegios.</p>
+  </div>
+  <div class="acciones"><button type="button" class="btn btn-primario" (click)="abierto.set(!abierto())"><app-icono nombre="nuevo" /> Nuevo usuario</button></div>
+</div>
+
+@if (mensaje()) { <div class="aviso-caja ok"><p>{{ mensaje() }}</p></div> }
+@if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+
+@if (abierto()) {
+  <div class="card">
+    <h2>Crear usuario</h2>
+    <div class="grid-3">
+      <div class="campo"><label for="un">Nombre completo<span class="req">*</span></label><input id="un" [(ngModel)]="form.nombre" /></div>
+      <div class="campo"><label for="ue">Correo electrónico<span class="req">*</span></label><input id="ue" type="email" [(ngModel)]="form.email" /></div>
+      <div class="campo"><label for="ur">Rol<span class="req">*</span></label>
+        <select id="ur" [(ngModel)]="form.rol">@for (r of rolesCreables(); track r) { <option [value]="r">{{ NOMBRE_ROL[r] }}</option> }</select></div>
+      <div class="campo"><label for="uc">Cargo / profesión</label><input id="uc" [(ngModel)]="form.cargo" placeholder="Ej.: Lic. en Enfermería" /></div>
+      @if (auth.rol() === 'superadmin' && form.rol !== 'superadmin') {
+        <div class="campo"><label for="ues">Establecimiento<span class="req">*</span></label>
+          <select id="ues" [(ngModel)]="form.establecimientoId"><option value="">Seleccione…</option>@for (e of establecimientos(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }</select></div>
+      }
+      <div class="campo"><label for="up">Contraseña temporal<span class="req">*</span></label><input id="up" type="text" [(ngModel)]="form.password" autocomplete="new-password" />
+        <span class="ayuda">Mínimo 10 caracteres. Entréguela de forma segura y pida cambiarla con «¿Olvidó su contraseña?».</span></div>
+    </div>
+    @if (form.rol === 'familia') {
+      <div class="aviso-caja" style="margin-top:1rem"><p>Después de crear la cuenta familiar, vincúlela al niño desde su libreta (Datos personales → Acceso familiar), verificando el DNI.</p></div>
+    }
+    <div class="fila-fin">
+      <button type="button" class="btn" (click)="abierto.set(false)">Cancelar</button>
+      <button type="button" class="btn btn-primario" [disabled]="ocupado()" (click)="crear()">{{ ocupado() ? 'Creando…' : 'Crear usuario' }}</button>
+    </div>
+  </div>
+}
+
+@if (auth.rol() === 'superadmin' && pendientes().length) {
+  <div class="card">
+    <h2>Cuentas pendientes de rol <span class="badge alerta">{{ pendientes().length }}</span></h2>
+    <p class="ayuda">Estas cuentas se crearon fuera del sistema (por ejemplo, en la consola de Firebase). Están desactivadas
+      y no pueden ver datos hasta que usted les asigne un rol.</p>
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Establecimiento</th><th>Cargo</th><th></th></tr></thead>
+      <tbody>
+        @for (u of pendientes(); track u.id) {
+          @let a = formAsignar(u);
+          <tr>
+            <td><strong>{{ u.email }}</strong><br /><span class="badge aviso">Pendiente de rol</span></td>
+            <td><input [attr.aria-label]="'Nombre de ' + u.email" [(ngModel)]="a.nombre" placeholder="Nombre completo" /></td>
+            <td><select [attr.aria-label]="'Rol de ' + u.email" [(ngModel)]="a.rol">@for (r of ROLES_PENDIENTE; track r) { <option [value]="r">{{ NOMBRE_ROL[r] }}</option> }</select></td>
+            <td>
+              @if (a.rol !== 'superadmin') {
+                <select [attr.aria-label]="'Establecimiento de ' + u.email" [(ngModel)]="a.establecimientoId"><option value="">Seleccione…</option>@for (e of establecimientos(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }</select>
+              } @else { — }
+            </td>
+            <td><input [attr.aria-label]="'Cargo de ' + u.email" [(ngModel)]="a.cargo" placeholder="Ej.: Lic. en Enfermería" /></td>
+            <td class="num"><button type="button" class="btn btn-sm btn-primario" [disabled]="ocupado()" (click)="asignarRol(u)">Asignar rol</button></td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  </div>
+}
+
+<div class="card">
+  <div class="filtros-u">
+    <input type="search" placeholder="Buscar por nombre o correo" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+    <select [ngModel]="filtroRol()" (ngModelChange)="filtroRol.set($event)"><option value="">Todos los roles</option>@for (r of rolesVisibles(); track r) { <option [value]="r">{{ NOMBRE_ROL[r] }}</option> }</select>
+  </div>
+  @if (cargando()) { <div class="cargando">Cargando…</div> } @else {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Cargo</th><th>Creado</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        @for (u of filtrados(); track u.id) {
+          <tr>
+            <td><strong>{{ u.nombre }}</strong>@if (u.id === auth.perfil()?.uid) { <span class="badge info">Usted</span> }</td>
+            <td>{{ u.email }}</td><td>{{ NOMBRE_ROL[u.rol!] }}</td><td>{{ u.cargo || '—' }}</td><td>{{ f(u.creadoEn) }}</td>
+            <td><span class="badge" [class.ok]="u.activo" [class.alerta]="!u.activo">{{ u.activo ? 'Activo' : 'Desactivado' }}</span></td>
+            <td class="num">
+              @if (u.id !== auth.perfil()?.uid && rolesCreables().includes(u.rol!)) {
+                <button type="button" class="btn btn-sm" [class.btn-peligro]="u.activo" [disabled]="ocupado()" (click)="alternar(u)">{{ u.activo ? 'Desactivar' : 'Activar' }}</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  }
+</div>

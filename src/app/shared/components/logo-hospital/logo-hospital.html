@@ -1,0 +1,9 @@
+@if (!fallo()) {
+  <img src="logo/logo-hospital.png" alt="Logotipo del Hospital Sub Regional de Andahuaylas"
+    [style.height.px]="alto()" [style.width.px]="alto()" (error)="fallo.set(true)" />
+} @else {
+  <div class="reservado" [style.height.px]="alto()" [style.width.px]="alto()"
+    title="Espacio reservado para el logotipo oficial del hospital">
+    <span>{{ alto() < 60 ? "Logo" : "Logo oficial" }}</span>
+  </div>
+}

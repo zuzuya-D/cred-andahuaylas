@@ -1,0 +1,55 @@
+<div class="layout" [class.abierto]="menuAbierto()">
+  <aside class="lateral" aria-label="Navegación principal">
+    <div class="marca">
+      <app-logo-hospital [alto]="44" />
+      <div>
+        <div class="marca-nombre">CRED ANDAHUAYLAS</div>
+        <div class="marca-sub">Crecimiento y Desarrollo</div>
+      </div>
+    </div>
+
+    <nav>
+      @for (m of menu(); track m.ruta) {
+        <a [routerLink]="m.ruta" routerLinkActive="activo"
+          [routerLinkActiveOptions]="{ exact: m.ruta !== '/familia' }">
+          <app-icono [nombre]="m.icono" [tam]="19" />
+          <span>{{ m.texto }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="lateral-pie">
+      <app-icono nombre="escudo" [tam]="15" />
+      <span>Datos personales protegidos<br />Ley N.º 29733</span>
+    </div>
+  </aside>
+
+  <div class="velo" (click)="menuAbierto.set(false)"></div>
+
+  <div class="principal">
+    <header class="superior">
+      <button type="button" class="btn btn-texto btn-menu" (click)="menuAbierto.set(!menuAbierto())" aria-label="Abrir menú">
+        <app-icono nombre="menu" />
+      </button>
+      <div class="est">
+        <span class="est-nombre">{{ establecimiento() }}</span>
+        <span class="est-sub">Área de Enfermería · Servicio CRED · Andahuaylas, Apurímac</span>
+      </div>
+      <div class="usuario">
+        <div class="usuario-datos">
+          <span class="usuario-nombre">{{ perfil()?.nombre }}</span>
+          <span class="usuario-rol">{{ nombreRol() }}</span>
+        </div>
+        <div class="avatar" aria-hidden="true">{{ iniciales() }}</div>
+        <button type="button" class="btn btn-texto" (click)="auth.salir()" title="Cerrar sesión">
+          <app-icono nombre="salir" />
+          <span class="ocultar-movil">Salir</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="contenido">
+      <router-outlet />
+    </main>
+  </div>
+</div>

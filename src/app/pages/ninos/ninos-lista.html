@@ -1,0 +1,61 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Registro neonatal</div>
+    <h1>Niños registrados</h1>
+    <p>Busque por código, nombre, DNI, historia clínica o comunidad.</p>
+  </div>
+  <div class="acciones">
+    <a routerLink="/ninos/nuevo" class="btn btn-primario"><app-icono nombre="nuevo" /> Registrar recién nacido</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="filtros">
+    <div class="campo buscar">
+      <label for="q">Buscar</label>
+      <input id="q" type="search" [ngModel]="texto()" (ngModelChange)="texto.set($event)" placeholder="Ej.: QUISPE-HUAMAN-20261216 o nombre" />
+    </div>
+    <div class="campo">
+      <label for="est">Estado</label>
+      <select id="est" [ngModel]="estado()" (ngModelChange)="estado.set($event)">
+        <option value="">Todos</option>
+        <option value="confirmado">Confirmados</option>
+        <option value="borrador">Borradores</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="sexo">Sexo</label>
+      <select id="sexo" [ngModel]="sexo()" (ngModelChange)="sexo.set($event)">
+        <option value="">Todos</option><option value="F">Femenino</option><option value="M">Masculino</option>
+      </select>
+    </div>
+  </div>
+
+  @if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+  @if (cargando()) {
+    <div class="cargando">Cargando registros…</div>
+  } @else if (!filtrados().length) {
+    <div class="vacio"><strong>No se encontraron registros</strong>Ajuste la búsqueda o registre un nuevo recién nacido.</div>
+  } @else {
+    <p class="tenue resumen">{{ filtrados().length }} de {{ ninos().length }} registros</p>
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Código</th><th>Nombre</th><th>Sexo</th><th>Nacimiento</th><th>Edad actual</th><th>Comunidad</th><th>Estado</th></tr></thead>
+      <tbody>
+        @for (n of filtrados(); track n.id) {
+          <tr class="clic" (click)="abrir(n)" (keydown.enter)="abrir(n)" tabindex="0">
+            <td class="mono">{{ n.codigo ?? '—' }}</td>
+            <td><strong>{{ nombre(n) }}</strong></td>
+            <td>{{ n.identificacion.sexo === 'F' ? 'F' : n.identificacion.sexo === 'M' ? 'M' : '—' }}</td>
+            <td>{{ formatoFecha(n.nacimiento.fechaHora) }}</td>
+            <td>{{ edad(n) }}</td>
+            <td>{{ n.residencia.comunidad || '—' }}</td>
+            <td>
+              @if (n.estado === 'confirmado') { <span class="badge ok">Confirmado</span> }
+              @else { <span class="badge aviso">Borrador</span> }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  }
+</div>

@@ -1,0 +1,121 @@
+<div class="page-header">
+  <div>
+    <div class="migas">{{ hoyTexto }}</div>
+    <h1>{{ saludo() }}, {{ auth.perfil()?.nombre }}</h1>
+    <p>
+      @switch (auth.rol()) {
+        @case ('superadmin') { Configuración técnica, usuarios administrativos y auditoría del sistema. }
+        @case ('admin_cred') { Supervisión del servicio CRED, seguimiento y reportes del establecimiento. }
+        @default { Registro y seguimiento de recién nacidos y controles CRED. }
+      }
+    </p>
+  </div>
+  <div class="acciones">
+    @if (auth.esPersonal()) {
+      <a routerLink="/ninos/nuevo" class="btn btn-primario"><app-icono nombre="nuevo" /> Registrar recién nacido</a>
+    }
+    @if (auth.rol() === 'admin_cred') {
+      <a routerLink="/estadisticas" class="btn"><app-icono nombre="estadisticas" /> Estadísticas</a>
+    }
+    @if (auth.rol() === 'superadmin') {
+      <a routerLink="/usuarios" class="btn btn-primario"><app-icono nombre="usuarios" /> Gestionar usuarios</a>
+    }
+  </div>
+</div>
+
+@if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+
+@if (cargando()) {
+  <div class="cargando">Cargando información…</div>
+} @else if (auth.rol() === 'superadmin') {
+  <!-- ================= SUPERADMINISTRADOR ================= -->
+  <div class="grid-3">
+    <div class="kpi"><div class="kpi-etiqueta">Usuarios registrados</div><div class="kpi-valor">{{ usuarios().length }}</div><div class="kpi-pie">{{ usuariosActivos() }} activos</div></div>
+    <div class="kpi"><div class="kpi-etiqueta">Establecimientos</div><div class="kpi-valor">{{ numEstablecimientos() }}</div><div class="kpi-pie">configurados en el sistema</div></div>
+    <div class="kpi ok"><div class="kpi-etiqueta">Acceso clínico</div><div class="kpi-valor kpi-texto">Restringido</div><div class="kpi-pie">El rol técnico no consulta historias clínicas</div></div>
+  </div>
+  <div class="card" style="margin-top: 1rem">
+    <div class="card-titulo"><h2>Actividad reciente</h2><a routerLink="/auditoria" class="btn btn-sm">Ver auditoría</a></div>
+    @if (!auditoria().length) {
+      <div class="vacio"><strong>Sin actividad registrada</strong></div>
+    } @else {
+      <div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th>Fecha</th><th>Acción</th><th>Recurso</th></tr></thead>
+        <tbody>
+          @for (a of auditoria(); track a.id) {
+            <tr><td>{{ formatoFechaHora($any(a['fecha'])) }}</td><td>{{ a['accion'] }}</td><td class="mono">{{ a['recurso'] }}</td></tr>
+          }
+        </tbody>
+      </table></div>
+    }
+  </div>
+} @else {
+  <!-- ================= ADMINISTRADOR CRED / ENFERMERA ================= -->
+  <div class="grid-4">
+    <div class="kpi"><div class="kpi-etiqueta">Niños registrados</div><div class="kpi-valor">{{ confirmados().length }}</div><div class="kpi-pie">{{ nacimientosMes() }} nacimientos este mes</div></div>
+    <div class="kpi" [class.alerta]="alertasNuevas().length"><div class="kpi-etiqueta">Alertas abiertas</div><div class="kpi-valor">{{ alertasAbiertas().length }}</div><div class="kpi-pie">{{ alertasNuevas().length }} nuevas sin revisar</div></div>
+    <div class="kpi"><div class="kpi-etiqueta">Citas para hoy</div><div class="kpi-valor">{{ citasHoy().length }}</div><div class="kpi-pie">programadas</div></div>
+    <div class="kpi" [class.aviso]="citasVencidas().length"><div class="kpi-etiqueta">Citas vencidas</div><div class="kpi-valor">{{ citasVencidas().length }}</div><div class="kpi-pie">programadas sin atender (últimos 60 días)</div></div>
+  </div>
+
+  <div class="grid-2 bloques">
+    <div class="card">
+      <div class="card-titulo"><h2>Alertas que requieren revisión</h2><a routerLink="/alertas" class="btn btn-sm">Ver todas</a></div>
+      @if (!alertasAbiertas().length) {
+        <div class="vacio"><strong>No hay alertas abiertas</strong>Las alertas se generan a partir de criterios registrados.</div>
+      } @else {
+        <ul class="lista">
+          @for (a of alertasAbiertas().slice(0, 6); track a.id) {
+            <li>
+              <a [routerLink]="['/ninos', a.ninoId]" [queryParams]="{ pestana: 'alertas' }">
+                <span class="badge" [class]="'badge ' + ESTADOS_ALERTA[a.estado].clase">{{ ESTADOS_ALERTA[a.estado].etiqueta }}</span>
+                <span class="lista-texto"><strong>{{ a.titulo }}</strong><small class="mono">{{ a.ninoCodigo }}</small></span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="card">
+      <div class="card-titulo"><h2>Próximas citas</h2><a routerLink="/agenda" class="btn btn-sm">Abrir agenda</a></div>
+      @if (!proximasCitas().length) {
+        <div class="vacio"><strong>Sin citas próximas</strong>Programe citas desde la libreta digital del niño.</div>
+      } @else {
+        <ul class="lista">
+          @for (c of proximasCitas(); track c.id) {
+            <li>
+              <a [routerLink]="['/ninos', c.ninoId]" [queryParams]="{ pestana: 'citas' }">
+                <span class="fecha-chip">{{ formatoFecha(c.fecha) }}</span>
+                <span class="lista-texto"><strong>{{ c.tipo }}</strong><small>{{ c.ninoNombre }} · <span class="mono">{{ c.ninoCodigo }}</span></small></span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+
+  @if (borradores().length) {
+    <div class="card">
+      <div class="card-titulo">
+        <h2>Registros en borrador</h2>
+        <span class="badge aviso">{{ borradores().length }} sin confirmar</span>
+      </div>
+      <p class="tenue">Registros iniciados que aún no tienen código asignado. Complételos y confírmelos.</p>
+      <div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th>Recién nacido</th><th>Fecha de nacimiento</th><th>Paso</th><th></th></tr></thead>
+        <tbody>
+          @for (n of borradores().slice(0, 10); track n.id) {
+            <tr>
+              <td>{{ nombreNino(n) }} @if (n.creadoPor === auth.perfil()?.uid) { <span class="badge info">Mío</span> }</td>
+              <td>{{ formatoFechaHora(n.nacimiento.fechaHora) }}</td>
+              <td>{{ (n.pasoActual ?? 0) + 1 }} de 9</td>
+              <td class="num"><a [routerLink]="['/ninos', n.id, 'registro']" class="btn btn-sm">Continuar</a></td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    </div>
+  }
+}

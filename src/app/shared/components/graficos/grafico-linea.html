@@ -1,0 +1,42 @@
+<div class="g">
+  <div class="g-cab">
+    <span class="g-unidad">{{ unidad() }}</span>
+    <button type="button" class="btn btn-texto btn-sm no-imprimir" (click)="verTabla.set(!verTabla())">
+      {{ verTabla() ? 'Ver gráfico' : 'Ver tabla' }}
+    </button>
+  </div>
+  @if (!puntos().length) {
+    <div class="vacio"><strong>Sin mediciones registradas</strong>El gráfico se mostrará cuando existan registros.</div>
+  } @else if (verTabla()) {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Detalle</th><th class="num">{{ unidad() }}</th></tr></thead>
+      <tbody>@for (p of puntos(); track $index) { <tr><td>{{ p.lineas.join(' · ') }}</td><td class="num">{{ fmt(p.valor) }}</td></tr> }</tbody>
+    </table></div>
+  } @else {
+    <div class="lienzo" (mouseleave)="hover.set(-1)" (mousemove)="mover($event)">
+      <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" [attr.aria-label]="titulo()">
+        @for (t of geo().ticks; track t) {
+          <line [attr.x1]="M.l" [attr.x2]="W - M.r" [attr.y1]="geo().y(t)" [attr.y2]="geo().y(t)" class="grid" />
+          <text [attr.x]="M.l - 8" [attr.y]="geo().y(t) + 4" text-anchor="end" class="eje">{{ fmt(t) }}</text>
+        }
+        @for (e of geo().etiquetasX; track e.x) {
+          <text [attr.x]="e.x" [attr.y]="H - M.b + 18" text-anchor="middle" class="eje">{{ e.texto }}</text>
+        }
+        <line [attr.x1]="M.l" [attr.x2]="W - M.r" [attr.y1]="H - M.b" [attr.y2]="H - M.b" class="base" />
+        @if (hover() >= 0) {
+          <line [attr.x1]="geo().px[hover()].x" [attr.x2]="geo().px[hover()].x" [attr.y1]="M.t" [attr.y2]="H - M.b" class="cruz" />
+        }
+        <path [attr.d]="geo().camino" class="linea" />
+        @for (p of geo().px; track $index; let i = $index) {
+          <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="hover() === i ? 6 : 4.5" class="punto" />
+        }
+      </svg>
+      @if (hover() >= 0) {
+        <div class="tip" [style.left.%]="(geo().px[hover()].x / W) * 100">
+          <strong>{{ fmt(geo().ps[hover()].valor) }} {{ unidadCorta() }}</strong>
+          @for (l of geo().ps[hover()].lineas; track $index) { <small>{{ l }}</small> }
+        </div>
+      }
+    </div>
+  }
+</div>

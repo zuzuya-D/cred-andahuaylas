@@ -1,0 +1,21 @@
+rules_version = '2';
+// Documentos clínicos: solo personal del mismo establecimiento.
+// Ruta: establecimientos/{est}/ninos/{ninoId}/{archivo}
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /establecimientos/{est}/ninos/{ninoId}/{archivo} {
+      allow read: if request.auth != null
+        && request.auth.token.rol in ['admin_cred', 'enfermera']
+        && request.auth.token.est == est;
+      allow create: if request.auth != null
+        && request.auth.token.rol in ['admin_cred', 'enfermera']
+        && request.auth.token.est == est
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+      allow update, delete: if false;
+    }
+    match /{otros=**} {
+      allow read, write: if false;
+    }
+  }
+}

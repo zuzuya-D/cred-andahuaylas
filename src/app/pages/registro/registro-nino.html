@@ -1,0 +1,336 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Registro neonatal</div>
+    <h1>{{ estado() === 'confirmado' ? 'Modificar registro del recién nacido' : 'Registrar nuevo recién nacido' }}</h1>
+    <p>
+      @if (codigoAsignado()) { Código: <strong class="mono">{{ codigoAsignado() }}</strong> }
+      @else { El código del niño se genera automáticamente al confirmar el registro. }
+    </p>
+  </div>
+  <div class="acciones">
+    @if (ultimoGuardado()) { <span class="badge ok"><app-icono nombre="check" [tam]="14" /> Guardado {{ formatoFechaHora(ultimoGuardado()) }}</span> }
+    @if (estado() === 'borrador' && ninoId()) {
+      <button type="button" class="btn btn-peligro btn-sm" (click)="descartar()">Descartar borrador</button>
+    }
+    @if (estado() === 'confirmado' && ninoId()) {
+      <a [routerLink]="['/ninos', ninoId()]" class="btn"><app-icono nombre="libro" /> Volver a la libreta</a>
+    }
+  </div>
+</div>
+
+@if (cargando()) {
+  <div class="cargando">Cargando registro…</div>
+} @else {
+<div class="asistente">
+  <!-- Pasos -->
+  <ol class="pasos" aria-label="Pasos del registro">
+    @for (p of PASOS; track p.titulo; let i = $index) {
+      @if (i < 8 || estado() === 'borrador' || codigoAsignado()) {
+        <li>
+          <button type="button" (click)="irA(i)" [class.actual]="paso() === i" [class.hecho]="paso() > i" [disabled]="guardando()"
+            [attr.aria-current]="paso() === i ? 'step' : null">
+            <span class="num">{{ paso() > i ? '✓' : i + 1 }}</span>
+            <span class="txt"><strong>{{ p.titulo }}</strong><small>{{ p.desc }}</small></span>
+          </button>
+        </li>
+      }
+    }
+  </ol>
+
+  <section class="card contenido-paso" (input)="cambio()" (change)="cambio()">
+    @if (estado() === 'confirmado' && paso() < 8) {
+      <div class="aviso-caja aviso">
+        <div>
+          <strong>Registro confirmado</strong>
+          <p>Toda modificación queda en la auditoría. Indique el motivo antes de guardar.</p>
+          <div class="campo" style="margin-top: .5rem">
+            <label for="motivo">Motivo de la modificación<span class="req">*</span></label>
+            <input id="motivo" [(ngModel)]="motivoCambio" placeholder="Ej.: corrección de apellido según DNI" />
+          </div>
+        </div>
+      </div>
+    }
+    @if (error()) { <div class="aviso-caja alerta" role="alert"><p>{{ error() }}</p></div> }
+    @if (aviso()) { <div class="aviso-caja ok" role="status"><p>{{ aviso() }}</p></div> }
+
+    <h2 class="titulo-paso">{{ paso() + 1 }}. {{ PASOS[paso()].titulo }}</h2>
+
+    @switch (paso()) {
+      <!-- ====================== 1. IDENTIFICACIÓN ====================== -->
+      @case (0) {
+        <p class="tenue">Puede dejar los nombres en blanco si aún no han sido definidos por la familia.</p>
+        <div class="grid-3">
+          <div class="campo"><label for="nom">Nombres</label><input id="nom" [(ngModel)]="ident.nombres" autocomplete="off" /></div>
+          <div class="campo"><label for="ap">Primer apellido</label><input id="ap" [(ngModel)]="ident.apellidoPaterno" autocomplete="off" /></div>
+          <div class="campo"><label for="am">Segundo apellido</label><input id="am" [(ngModel)]="ident.apellidoMaterno" autocomplete="off" /></div>
+        </div>
+        <div class="grid-3 mt">
+          <div class="campo">
+            <label>Sexo<span class="req">*</span></label>
+            <div class="segmentado" role="radiogroup" aria-label="Sexo">
+              <label class="check"><input type="radio" name="sexo" value="F" [(ngModel)]="ident.sexo" /> Femenino</label>
+              <label class="check"><input type="radio" name="sexo" value="M" [(ngModel)]="ident.sexo" /> Masculino</label>
+            </div>
+          </div>
+          <div class="campo"><label for="dni">DNI</label><input id="dni" [(ngModel)]="ident.dni" inputmode="numeric" maxlength="8" placeholder="Cuando esté disponible" /></div>
+          <div class="campo"><label for="cnv">N.º Certificado de Nacido Vivo (CNV)</label><input id="cnv" [(ngModel)]="ident.cnv" /></div>
+          <div class="campo"><label for="hc">N.º de historia clínica</label><input id="hc" [(ngModel)]="ident.historiaClinica" /></div>
+        </div>
+      }
+
+      <!-- ====================== 2. NACIMIENTO ====================== -->
+      @case (1) {
+        <div class="grid-2">
+          <div class="campo">
+            <label for="fh">Fecha y hora de nacimiento<span class="req">*</span></label>
+            <input id="fh" type="datetime-local" [(ngModel)]="nac.fechaHora" />
+            <span class="ayuda">Hora de Perú (Lima). Se usa para la edad exacta y el código.</span>
+          </div>
+          <div class="campo">
+            <label for="tp">Tipo de parto</label>
+            <select id="tp" [(ngModel)]="nac.tipoParto">
+              <option value="">Seleccione…</option>
+              @for (t of TIPOS_PARTO; track t.valor) { <option [value]="t.valor">{{ t.etiqueta }}</option> }
+            </select>
+          </div>
+          <div class="campo">
+            <label for="lug">Lugar de nacimiento</label>
+            <select id="lug" [(ngModel)]="nac.lugar">
+              @for (l of LUGARES; track l.valor) { <option [value]="l.valor">{{ l.etiqueta }}</option> }
+            </select>
+          </div>
+          <div class="campo">
+            <label for="esn">Establecimiento / detalle del lugar</label>
+            <input id="esn" [(ngModel)]="nac.establecimientoNacimiento" />
+          </div>
+        </div>
+      }
+
+      <!-- ====================== 3. ANTECEDENTES ====================== -->
+      @case (2) {
+        <h3 class="seccion-titulo">Edad gestacional</h3>
+        <div class="grid-4">
+          <div class="campo"><label for="egs">Semanas</label><div class="unidad-wrap"><input id="egs" type="number" min="20" max="45" [(ngModel)]="ante['edadGestacionalSem']" /><span>sem</span></div></div>
+          <div class="campo"><label for="egd">Días adicionales</label><div class="unidad-wrap"><input id="egd" type="number" min="0" max="6" [(ngModel)]="ante['edadGestacionalDias']" /><span>días</span></div></div>
+        </div>
+        <h3 class="seccion-titulo">Medidas al nacer</h3>
+        <div class="grid-3">
+          <div class="campo"><label for="pn">Peso al nacer</label><div class="unidad-wrap"><input id="pn" type="number" step="1" [(ngModel)]="ante['pesoNacerG']" /><span>g</span></div></div>
+          <div class="campo"><label for="lc">Longitud</label><div class="unidad-wrap"><input id="lc" type="number" step="0.1" [(ngModel)]="ante['longitudCm']" /><span>cm</span></div></div>
+          <div class="campo"><label for="pc">Perímetro cefálico</label><div class="unidad-wrap"><input id="pc" type="number" step="0.1" [(ngModel)]="ante['perimetroCefalicoCm']" /><span>cm</span></div></div>
+        </div>
+        <h3 class="seccion-titulo">Adaptación neonatal</h3>
+        <div class="grid-4">
+          <div class="campo"><label for="a1">Apgar al minuto</label><input id="a1" type="number" min="0" max="10" [(ngModel)]="ante['apgar1']" /></div>
+          <div class="campo"><label for="a5">Apgar a los 5 minutos</label><input id="a5" type="number" min="0" max="10" [(ngModel)]="ante['apgar5']" /></div>
+          <div class="campo span-2">
+            <label for="rea">Reanimación neonatal</label>
+            <select id="rea" [(ngModel)]="ante['reanimacion']">
+              <option value="">Sin dato</option><option value="no">No requirió</option><option value="si">Sí requirió</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2 mt">
+          <div class="campo"><label for="comp">Complicaciones</label><textarea id="comp" [(ngModel)]="ante['complicaciones']"></textarea></div>
+          <div class="campo"><label for="cond">Condición neonatal</label><textarea id="cond" [(ngModel)]="ante['condicion']" placeholder="Descripción registrada por el profesional"></textarea></div>
+        </div>
+      }
+
+      <!-- ====================== 4. MADRE ====================== -->
+      @case (3) {
+        <label class="check excepcion"><input type="checkbox" [(ngModel)]="sinMadre" /> Excepción: no es posible registrar a la madre</label>
+        @if (sinMadre) {
+          <div class="campo mt">
+            <label for="exc">Justificación de la excepción<span class="req">*</span></label>
+            <textarea id="exc" [(ngModel)]="excepcionMadre" placeholder="Describa la situación (mínimo 10 caracteres)"></textarea>
+          </div>
+        } @else {
+          <div class="fila buscar-dni">
+            <div class="campo"><label for="mdni">DNI de la madre</label><input id="mdni" [(ngModel)]="madre.dni" inputmode="numeric" maxlength="8" /></div>
+            <button type="button" class="btn" (click)="buscarPersona('madres')"><app-icono nombre="buscar" /> Buscar registro previo</button>
+          </div>
+          @if (busquedaMadre()) { <div class="aviso-caja"><p>{{ busquedaMadre() }}</p></div> }
+          <div class="grid-3 mt">
+            <div class="campo"><label for="mn">Nombres<span class="req">*</span></label><input id="mn" [(ngModel)]="madre.nombres" /></div>
+            <div class="campo"><label for="map">Primer apellido<span class="req">*</span></label><input id="map" [(ngModel)]="madre.apellidoPaterno" /><span class="ayuda">Forma parte del código del niño.</span></div>
+            <div class="campo"><label for="mam">Segundo apellido</label><input id="mam" [(ngModel)]="madre.apellidoMaterno" /></div>
+            <div class="campo"><label for="mfn">Fecha de nacimiento</label><input id="mfn" type="date" [(ngModel)]="madre.fechaNacimiento" /></div>
+            <div class="campo"><label for="mcel">Celular</label><input id="mcel" type="tel" [(ngModel)]="madre.celular" /></div>
+            <div class="campo">
+              <label for="mid">Idioma</label>
+              <select id="mid" [(ngModel)]="madre.idioma"><option value="">Seleccione…</option>@for (i of IDIOMAS; track i) { <option [value]="i">{{ i }}</option> }</select>
+            </div>
+            <div class="campo"><label for="mgi">Grado de instrucción</label><input id="mgi" [(ngModel)]="madre.gradoInstruccion" /></div>
+            <div class="campo"><label for="moc">Ocupación</label><input id="moc" [(ngModel)]="madre.ocupacion" /></div>
+          </div>
+        }
+        <h3 class="seccion-titulo">Domicilio y residencia del niño</h3>
+        <div class="grid-3">
+          <div class="campo span-2"><label for="dir">Dirección / referencia</label><input id="dir" [(ngModel)]="resid.direccion" /></div>
+          <div class="campo"><label for="com">Comunidad / centro poblado</label><input id="com" [(ngModel)]="resid.comunidad" /></div>
+          <div class="campo"><label for="dis">Distrito</label><input id="dis" [(ngModel)]="resid.distrito" /></div>
+          <div class="campo"><label for="pro">Provincia</label><input id="pro" [(ngModel)]="resid.provincia" /></div>
+          <div class="campo"><label for="dep">Departamento</label><input id="dep" [(ngModel)]="resid.departamento" /></div>
+          <div class="campo">
+            <label for="alt">Altitud de la residencia</label>
+            <div class="unidad-wrap"><input id="alt" type="number" [(ngModel)]="resid.altitudM" /><span>m s. n. m.</span></div>
+            <span class="ayuda">De la residencia del niño, no del hospital. Se usa para el ajuste de hemoglobina.</span>
+          </div>
+          <div class="campo span-2"><label for="falt">Fuente de la altitud</label><input id="falt" [(ngModel)]="resid.fuenteAltitud" placeholder="Ej.: tabla oficial de centros poblados (INEI) – registrar la fuente" /></div>
+        </div>
+      }
+
+      <!-- ====================== 5. PADRE ====================== -->
+      @case (4) {
+        <label class="check excepcion"><input type="checkbox" [(ngModel)]="padreDespues" /> Registrar al padre más adelante</label>
+        @if (padreDespues) {
+          <div class="aviso-caja mt"><p>El código usará el marcador temporal <strong class="mono">NR</strong> (no registrado) en lugar del apellido paterno.
+            Al completar los datos, el Administrador CRED puede actualizar el código con un motivo justificado.</p></div>
+        } @else {
+          <div class="fila buscar-dni">
+            <div class="campo"><label for="pdni">DNI del padre</label><input id="pdni" [(ngModel)]="padre.dni" inputmode="numeric" maxlength="8" /></div>
+            <button type="button" class="btn" (click)="buscarPersona('padres')"><app-icono nombre="buscar" /> Buscar registro previo</button>
+          </div>
+          @if (busquedaPadre()) { <div class="aviso-caja"><p>{{ busquedaPadre() }}</p></div> }
+          <div class="grid-3 mt">
+            <div class="campo"><label for="pn2">Nombres</label><input id="pn2" [(ngModel)]="padre.nombres" /></div>
+            <div class="campo"><label for="pap">Primer apellido</label><input id="pap" [(ngModel)]="padre.apellidoPaterno" /><span class="ayuda">Forma parte del código del niño.</span></div>
+            <div class="campo"><label for="pam">Segundo apellido</label><input id="pam" [(ngModel)]="padre.apellidoMaterno" /></div>
+            <div class="campo"><label for="pfn">Fecha de nacimiento</label><input id="pfn" type="date" [(ngModel)]="padre.fechaNacimiento" /></div>
+            <div class="campo"><label for="pcel">Celular</label><input id="pcel" type="tel" [(ngModel)]="padre.celular" /></div>
+            <div class="campo"><label for="poc">Ocupación</label><input id="poc" [(ngModel)]="padre.ocupacion" /></div>
+          </div>
+        }
+      }
+
+      <!-- ====================== 6. ATENCIÓN INMEDIATA ====================== -->
+      @case (5) {
+        @if (!PROCEDIMIENTOS.validado) {
+          <div class="aviso-caja aviso"><p><strong>Lista pendiente de validación</strong>
+            Esta lista debe contrastarse con la {{ PROCEDIMIENTOS.fuente }}. Ningún procedimiento se marca como realizado automáticamente.</p></div>
+        }
+        <div class="tabla-wrap"><table class="tabla procedimientos">
+          <thead><tr><th>Procedimiento</th>@for (e of ESTADOS_PROCEDIMIENTO; track e.valor) { <th class="centro">{{ e.etiqueta }}</th> }</tr></thead>
+          <tbody>
+            @for (p of PROCEDIMIENTOS.items; track p.clave) {
+              <tr>
+                <td>{{ p.etiqueta }}</td>
+                @for (e of ESTADOS_PROCEDIMIENTO; track e.valor) {
+                  <td class="centro">
+                    <input type="radio" [name]="'proc-' + p.clave" [value]="e.valor" [(ngModel)]="procedimientos[p.clave]"
+                      [attr.aria-label]="p.etiqueta + ': ' + e.etiqueta" />
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        <div class="campo mt"><label for="obsai">Observaciones</label><textarea id="obsai" [(ngModel)]="obsAtencion"></textarea></div>
+      }
+
+      <!-- ====================== 7. HOSPITALIZACIÓN ====================== -->
+      @case (6) {
+        <label class="check excepcion"><input type="checkbox" [(ngModel)]="hosp.requiere" /> El recién nacido fue hospitalizado</label>
+        @if (hosp.requiere) {
+          <div class="aviso-caja mt"><p>El servicio (incluida UCIN) se registra según la evaluación del profesional responsable. El sistema no indica ingresos.</p></div>
+          <div class="grid-2 mt">
+            <div class="campo">
+              <label for="hs">Servicio</label>
+              <select id="hs" [(ngModel)]="hosp.servicio"><option value="">Seleccione…</option>@for (s of SERVICIOS_HOSP; track s) { <option [value]="s">{{ s }}</option> }</select>
+            </div>
+            <div class="campo"><label for="hf">Fecha y hora de ingreso</label><input id="hf" type="datetime-local" [(ngModel)]="hosp.fechaIngreso" /></div>
+            <div class="campo span-2"><label for="hm">Motivo</label><textarea id="hm" [(ngModel)]="hosp.motivo"></textarea></div>
+            <div class="campo"><label for="hi">Intervenciones</label><textarea id="hi" [(ngModel)]="hosp.intervenciones"></textarea></div>
+            <div class="campo"><label for="ht">Traslados</label><textarea id="ht" [(ngModel)]="hosp.traslado"></textarea></div>
+          </div>
+          <p class="tenue mt">Las evoluciones diarias se registran después, en la libreta digital del niño.</p>
+        } @else {
+          <div class="vacio mt"><strong>Sin hospitalización</strong>Marque la casilla si el recién nacido requirió hospitalización.</div>
+        }
+      }
+
+      <!-- ====================== 8. ALTA ====================== -->
+      @case (7) {
+        <div class="grid-2">
+          <div class="campo"><label for="af">Fecha de alta</label><input id="af" type="date" [(ngModel)]="alta.fecha" /></div>
+          <div class="campo">
+            <label for="ac">Condición al alta</label>
+            <select id="ac" [(ngModel)]="alta.condicion"><option value="">Seleccione…</option>@for (c of CONDICIONES_ALTA; track c) { <option [value]="c">{{ c }}</option> }</select>
+          </div>
+          <div class="campo">
+            <label for="aal">Alimentación al alta</label>
+            <select id="aal" [(ngModel)]="alta.alimentacion"><option value="">Seleccione…</option>@for (c of ALIMENTACION_ALTA; track c) { <option [value]="c">{{ c }}</option> }</select>
+          </div>
+          <div class="campo">
+            <label for="apc">Fecha del primer control CRED</label><input id="apc" type="date" [(ngModel)]="alta.primerControl" />
+            <span class="ayuda">Al confirmar, se programará la cita en la agenda.</span>
+          </div>
+          <div class="campo span-2"><label for="ain">Indicaciones al alta</label><textarea id="ain" [(ngModel)]="alta.indicaciones"></textarea></div>
+        </div>
+      }
+
+      <!-- ====================== 9. CONFIRMACIÓN ====================== -->
+      @case (8) {
+        @if (codigoAsignado()) {
+          <div class="exito">
+            <div class="exito-icono"><app-icono nombre="check" [tam]="34" /></div>
+            <h3>Registro confirmado</h3>
+            <p>Código único asignado por el sistema:</p>
+            <div class="codigo mono">{{ codigoAsignado() }}</div>
+            <p class="tenue">Se creó la libreta digital. Las alertas aplicables y la cita del primer control se generaron automáticamente.</p>
+            <div class="fila centro-fila">
+              <a [routerLink]="['/ninos', ninoId()]" class="btn btn-primario"><app-icono nombre="libro" /> Abrir libreta digital</a>
+              <a routerLink="/ninos/nuevo" class="btn">Registrar otro recién nacido</a>
+            </div>
+          </div>
+        } @else {
+          @if (faltantes().length) {
+            <div class="aviso-caja alerta"><div><strong>Faltan datos obligatorios</strong>
+              <ul>@for (f of faltantes(); track f) { <li>{{ f }}</li> }</ul></div></div>
+          }
+          @if (advertencias().length) {
+            <div class="aviso-caja aviso"><div><strong>Revise estos valores</strong>
+              <ul>@for (w of advertencias(); track w) { <li>{{ w }}</li> }</ul></div></div>
+          }
+          @if (pendientesAtencion()) {
+            <div class="aviso-caja"><p>{{ pendientesAtencion() }} procedimiento(s) de atención inmediata siguen como «Pendiente». Puede confirmarlos después.</p></div>
+          }
+          <dl class="datos resumen">
+            <div><dt>Recién nacido</dt><dd>{{ nombreNino() }}</dd></div>
+            <div><dt>Sexo</dt><dd>{{ ident.sexo === 'F' ? 'Femenino' : ident.sexo === 'M' ? 'Masculino' : '—' }}</dd></div>
+            <div><dt>Nacimiento</dt><dd>{{ vistaFechaHora(nac.fechaHora) }}</dd></div>
+            <div><dt>Peso al nacer</dt><dd>{{ ante['pesoNacerG'] ?? '—' }} @if (ante['pesoNacerG']) { g }</dd></div>
+            <div><dt>Edad gestacional</dt><dd>@if (ante['edadGestacionalSem']) { {{ ante['edadGestacionalSem'] }} sem {{ ante['edadGestacionalDias'] ?? 0 }} d } @else { — }</dd></div>
+            <div><dt>Madre</dt><dd>{{ sinMadre ? 'Excepción justificada' : (madre.nombres + ' ' + madre.apellidoPaterno + ' ' + madre.apellidoMaterno).trim() || '—' }}</dd></div>
+            <div><dt>Padre</dt><dd>{{ padreDespues || !padre.apellidoPaterno ? 'No registrado (NR)' : padre.nombres + ' ' + padre.apellidoPaterno }}</dd></div>
+            <div><dt>Comunidad</dt><dd>{{ resid.comunidad || '—' }}</dd></div>
+            <div><dt>Hospitalización</dt><dd>{{ hosp.requiere ? (hosp.servicio || 'Sí') : 'No' }}</dd></div>
+          </dl>
+          <div class="aviso-caja mt">
+            <p>Al confirmar, el servidor asigna el código <span class="mono">APELLIDO_MADRE-APELLIDO_PADRE-FECHA-NÚMERO</span>
+              de forma única, crea la libreta digital y genera las alertas que correspondan. Luego los datos solo se modifican con un motivo, que queda en la auditoría.</p>
+          </div>
+          <div class="fila-fin">
+            <button type="button" class="btn btn-exito" [disabled]="faltantes().length > 0 || confirmando()" (click)="confirmar()">
+              <app-icono nombre="check" /> {{ confirmando() ? 'Confirmando…' : 'Confirmar registro y generar código' }}
+            </button>
+          </div>
+        }
+      }
+    }
+
+    @if (paso() < 8 || !codigoAsignado()) {
+      <div class="navegacion">
+        <button type="button" class="btn" [disabled]="paso() === 0 || guardando()" (click)="irA(paso() - 1)"><app-icono nombre="atras" /> Anterior</button>
+        <span class="espaciador"></span>
+        @if (paso() < 8) {
+          <button type="button" class="btn" [disabled]="guardando()" (click)="guardar()">
+            <app-icono nombre="guardar" /> {{ guardando() ? 'Guardando…' : estado() === 'confirmado' ? 'Guardar cambios' : 'Guardar borrador' }}
+          </button>
+          <button type="button" class="btn btn-primario" [disabled]="guardando()" (click)="irA(paso() + 1)">Siguiente <app-icono nombre="flecha" /></button>
+        }
+      </div>
+    }
+  </section>
+</div>
+}

@@ -1,0 +1,12 @@
+.bloques { margin-top: 1rem; }
+.kpi-texto { font-size: 1.3rem !important; padding: .35rem 0; }
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  li + li { border-top: 1px solid #e6edf2; }
+  a { display: flex; align-items: center; gap: .8rem; padding: .65rem .25rem; text-decoration: none; color: var(--texto);
+      border-radius: 6px; &:hover { background: #f2f6f9; } }
+}
+.lista-texto { display: flex; flex-direction: column; min-width: 0;
+  strong { font-weight: 600; font-size: .9rem; }
+  small { color: var(--texto-2); font-size: .8rem; } }
+.fecha-chip { font-size: .78rem; font-weight: 700; color: var(--petroleo); background: var(--celeste);
+  border-radius: 6px; padding: .3rem .5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }

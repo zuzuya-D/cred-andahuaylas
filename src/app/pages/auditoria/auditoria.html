@@ -1,0 +1,21 @@
+<div class="page-header"><div><div class="migas">Seguridad</div><h1>Auditoría</h1>
+  <p>Registro de quién hizo qué y cuándo. Se guardan los campos modificados y el motivo, no los valores clínicos. Solo lo escribe el servidor.</p></div></div>
+@if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+<div class="card">
+  <input type="search" placeholder="Filtrar por acción, recurso o motivo" [ngModel]="q()" (ngModelChange)="q.set($event)" style="margin-bottom:1rem" />
+  @if (cargando()) { <div class="cargando">Cargando…</div> } @else {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Fecha</th><th>Acción</th><th>Recurso</th><th>Usuario (UID)</th><th>Campos</th><th>Motivo / detalle</th></tr></thead>
+      <tbody>
+        @for (a of filtrados(); track a.id) {
+          <tr>
+            <td>{{ fh(a['fecha']) }}</td><td><span class="badge info">{{ a['accion'] }}</span></td>
+            <td class="mono">{{ a['recurso'] }}</td><td class="mono">{{ a['actor'] }}</td>
+            <td><small>{{ campos(a) }}</small></td><td><small>{{ a['motivo'] ?? detalle(a) }}</small></td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+    <p class="tenue" style="margin-top:.6rem">Se muestran los últimos {{ registros().length }} eventos.</p>
+  }
+</div>

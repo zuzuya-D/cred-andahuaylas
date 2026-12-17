@@ -1,0 +1,43 @@
+# Dependencias
+node_modules/
+
+# Compilación
+/dist
+/.angular/cache
+/out-tsc
+/tmp
+functions/lib/
+
+# Logs de Firebase y npm
+*.log
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Secretos (nunca compartir)
+.env
+.env.*
+!.env.example
+service-account*.json
+
+# Datos del emulador y pruebas del navegador
+emulator-data/
+.playwright-mcp/
+/coverage
+
+# Editores y sistema
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claves de cuentas de servicio (solo local)
+credenciales/*
+!credenciales/LEEME.md
+
+# Caché local de despliegues de Firebase
+.firebase/

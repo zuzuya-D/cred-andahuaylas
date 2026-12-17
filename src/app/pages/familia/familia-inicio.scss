@@ -1,0 +1,4 @@
+.tarjeta-nino { text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: .4rem; transition: box-shadow .15s, border-color .15s;
+  &:hover { border-color: var(--azul); box-shadow: 0 4px 16px rgba(29,78,137,.15); } h2 { margin: .3rem 0 0; } dl { margin: .5rem 0 1rem; } }
+.avatar { width: 52px; height: 52px; border-radius: 14px; background: var(--azul-suave); color: var(--azul); display: flex; align-items: center; justify-content: center;
+  &.f { background: #f1e6ef; color: #7a3b6c; } }

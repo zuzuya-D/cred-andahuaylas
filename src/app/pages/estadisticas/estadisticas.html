@@ -1,0 +1,110 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Administrador CRED</div>
+    <h1>Estadísticas y reportes CRED</h1>
+    <p>Indicadores agregados del establecimiento. No se muestran datos que identifiquen a los niños.</p>
+  </div>
+  <div class="acciones no-imprimir">
+    <button type="button" class="btn" (click)="exportarCsv()" [disabled]="cargando()"><app-icono nombre="descargar" /> CSV</button>
+    <button type="button" class="btn" (click)="exportarExcel()" [disabled]="cargando()"><app-icono nombre="descargar" /> Excel</button>
+    <button type="button" class="btn btn-primario" (click)="imprimir()" [disabled]="cargando()"><app-icono nombre="imprimir" /> PDF / Imprimir</button>
+  </div>
+</div>
+
+<!-- Filtros en una fila -->
+<div class="card filtros no-imprimir">
+  <div class="campo"><label for="fa">Año</label>
+    <select id="fa" [ngModel]="anio()" (ngModelChange)="anio.set(+$event)">@for (a of anios(); track a) { <option [value]="a">{{ a }}</option> }</select></div>
+  <div class="campo"><label for="fp">Periodo</label>
+    <select id="fp" [ngModel]="periodo()" (ngModelChange)="periodo.set($event)">
+      <option value="anio">Año completo</option>
+      <optgroup label="Trimestre"><option value="T1">Trimestre 1</option><option value="T2">Trimestre 2</option><option value="T3">Trimestre 3</option><option value="T4">Trimestre 4</option></optgroup>
+      <optgroup label="Mes">@for (m of MESES; track m; let i = $index) { <option [value]="(i + 1 < 10 ? '0' : '') + (i + 1)">{{ m }}</option> }</optgroup>
+    </select></div>
+  <div class="campo"><label for="fc">Comunidad</label>
+    <select id="fc" [ngModel]="comunidad()" (ngModelChange)="comunidad.set($event)"><option value="">Todas</option>@for (c of comunidades(); track c) { <option [value]="c">{{ c }}</option> }</select></div>
+  <div class="campo"><label for="fd">Distrito</label>
+    <select id="fd" [ngModel]="distrito()" (ngModelChange)="distrito.set($event)"><option value="">Todos</option>@for (d of distritos(); track d) { <option [value]="d">{{ d }}</option> }</select></div>
+  <div class="campo"><label for="fs">Sexo</label>
+    <select id="fs" [ngModel]="sexo()" (ngModelChange)="sexo.set($event)"><option value="">Todos</option><option value="F">Femenino</option><option value="M">Masculino</option></select></div>
+  <button type="button" class="btn btn-texto limpiar" (click)="limpiar()">Limpiar</button>
+</div>
+
+<p class="periodo-texto"><strong>Periodo:</strong> {{ textoPeriodo() }} · <strong>Fuente:</strong> registros del sistema CRED ANDAHUAYLAS</p>
+
+@if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+@if (cargando()) { <div class="cargando">Calculando indicadores…</div> } @else {
+
+<!-- ============ Indicadores con fórmula ============ -->
+<h2 class="seccion">Indicadores del periodo</h2>
+<div class="grid-4">
+  @for (i of indicadores(); track i.nombre) {
+    <div class="kpi indicador">
+      <div class="kpi-etiqueta">{{ i.nombre }}</div>
+      <div class="kpi-valor">{{ i.porcentaje !== null ? i.porcentaje + ' %' : '—' }}</div>
+      <div class="kpi-pie"><strong>{{ i.numerador }}</strong> de <strong>{{ i.denominador }}</strong></div>
+      <div class="formula">{{ i.formula }}</div>
+    </div>
+  }
+</div>
+
+<!-- ============ Nacimientos ============ -->
+<h2 class="seccion">Nacimientos</h2>
+<div class="grid-3 mini">
+  <div class="kpi"><div class="kpi-etiqueta">Nacimientos en el periodo</div><div class="kpi-valor">{{ nacidos().length }}</div><div class="kpi-pie">conteo (no es tasa)</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Bajo peso al nacer</div><div class="kpi-valor">{{ indBajoPeso().numerador }}</div><div class="kpi-pie">casos · {{ indBajoPeso().porcentaje ?? '—' }} % de {{ indBajoPeso().denominador }} con peso registrado</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Prematuridad</div><div class="kpi-valor">{{ indPrematuridad().numerador }}</div><div class="kpi-pie">casos · {{ indPrematuridad().porcentaje ?? '—' }} % de {{ indPrematuridad().denominador }} con EG registrada</div></div>
+</div>
+<div class="grid-2">
+  <div class="card"><h3>Nacimientos por mes – {{ anio() }}</h3><app-grafico-barras [datos]="nacidosPorMes()" unidad="Nacimientos (n)" unidadCorta="nacimientos" ejeX="Mes" titulo="Nacimientos por mes" /></div>
+  <div class="card"><h3>Nacimientos por comunidad (periodo)</h3><app-grafico-barras [datos]="nacidosPorComunidad()" unidad="Nacimientos (n)" unidadCorta="nacimientos" ejeX="Comunidad" titulo="Nacimientos por comunidad" /></div>
+</div>
+
+<!-- ============ Cobertura y seguimiento ============ -->
+<h2 class="seccion">Cobertura CRED y seguimiento</h2>
+<div class="aviso-caja aviso"><p><strong>Indicadores oficiales de cobertura pendientes</strong>
+  Los indicadores oficiales (p. ej., niños con controles completos para la edad) requieren la periodicidad de controles de la NTS N.º 238-MINSA/DGIESP-2025 validada por Enfermería. Se muestran indicadores operativos con su fórmula.</p></div>
+<div class="grid-3 mini">
+  <div class="kpi"><div class="kpi-etiqueta">Niños registrados (filtros)</div><div class="kpi-valor">{{ ninos().length }}</div><div class="kpi-pie">registros confirmados</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Controles realizados</div><div class="kpi-valor">{{ controles().length }}</div><div class="kpi-pie">en el periodo</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Citas en el periodo</div><div class="kpi-valor">{{ citas().length }}</div><div class="kpi-pie">{{ indAsistencia().numerador }} atendidas de {{ indAsistencia().denominador }} con fecha cumplida</div></div>
+</div>
+<div class="grid-2">
+  <div class="card"><h3>Controles CRED por mes – {{ anio() }}</h3><app-grafico-barras [datos]="controlesPorMes()" unidad="Controles (n)" unidadCorta="controles" ejeX="Mes" titulo="Controles por mes" /></div>
+  <div class="card"><h3>Citas por estado (periodo)</h3><app-grafico-barras [datos]="estadosCitas()" unidad="Citas (n)" unidadCorta="citas" ejeX="Estado" titulo="Citas por estado" /></div>
+</div>
+
+<!-- ============ Hemoglobina ============ -->
+<h2 class="seccion">Hemoglobina</h2>
+<div class="grid-3 mini">
+  <div class="kpi"><div class="kpi-etiqueta">Niños evaluados</div><div class="kpi-valor">{{ ninosEvaluadosHb() }}</div><div class="kpi-pie">con al menos un dosaje en el periodo</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Resultados registrados</div><div class="kpi-valor">{{ hb().length }}</div><div class="kpi-pie">dosajes en el periodo</div></div>
+  <div class="kpi aviso"><div class="kpi-etiqueta">Clasificación según norma</div><div class="kpi-valor kpi-texto">Pendiente</div><div class="kpi-pie">requiere validar ajuste por altitud y puntos de corte (NTS 213)</div></div>
+</div>
+<div class="grid-3">
+  <div class="card"><h3>Dosajes por mes – {{ anio() }}</h3><app-grafico-barras [datos]="hbPorMes()" unidad="Dosajes (n)" unidadCorta="dosajes" ejeX="Mes" titulo="Dosajes de hemoglobina por mes" /></div>
+  <div class="card"><h3>Dosajes por grupo de edad</h3><app-grafico-barras [datos]="hbPorGrupo()" unidad="Dosajes (n)" unidadCorta="dosajes" ejeX="Grupo de edad" titulo="Dosajes por grupo de edad" /></div>
+  <div class="card"><h3>Dosajes por comunidad</h3><app-grafico-barras [datos]="hbPorComunidad()" unidad="Dosajes (n)" unidadCorta="dosajes" ejeX="Comunidad" titulo="Dosajes por comunidad" /></div>
+</div>
+
+<!-- ============ Crecimiento ============ -->
+<h2 class="seccion">Crecimiento</h2>
+<div class="grid-4 mini">
+  <div class="kpi"><div class="kpi-etiqueta">Mediciones de peso</div><div class="kpi-valor">{{ medidas().peso }}</div><div class="kpi-pie">en el periodo</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Mediciones de longitud/talla</div><div class="kpi-valor">{{ medidas().longitud }}</div><div class="kpi-pie">en el periodo</div></div>
+  <div class="kpi"><div class="kpi-etiqueta">Perímetro cefálico</div><div class="kpi-valor">{{ medidas().pc }}</div><div class="kpi-pie">en el periodo</div></div>
+  <div class="kpi aviso"><div class="kpi-etiqueta">Indicadores nutricionales</div><div class="kpi-valor kpi-texto">Pendiente</div><div class="kpi-pie">requiere tablas OMS validadas</div></div>
+</div>
+
+<!-- ============ Demografía ============ -->
+<h2 class="seccion">Demografía de la población registrada</h2>
+<div class="grid-2">
+  <div class="card"><h3>Distribución por edad actual</h3><app-grafico-barras [datos]="porGrupoEdad()" unidad="Niños (n)" unidadCorta="niños" ejeX="Grupo de edad" titulo="Niños por grupo de edad" /></div>
+  <div class="card"><h3>Población registrada acumulada – {{ anio() }}</h3><app-grafico-barras [datos]="acumulado()" unidad="Niños registrados acumulados (n)" unidadCorta="niños" ejeX="Mes" titulo="Tendencia de población registrada" /></div>
+  <div class="card"><h3>Distribución por sexo</h3><app-grafico-barras [datos]="porSexo()" unidad="Niños (n)" unidadCorta="niños" ejeX="Sexo" titulo="Niños por sexo" /></div>
+  <div class="card"><h3>Distribución por comunidad</h3><app-grafico-barras [datos]="porComunidad()" unidad="Niños (n)" unidadCorta="niños" ejeX="Comunidad" titulo="Niños por comunidad" /></div>
+</div>
+
+<p class="tenue nota">Reportes agregados. Al difundirlos fuera del establecimiento, evite publicar celdas con menos de 5 casos que puedan permitir identificar a un niño.
+  Generado el {{ generado.toLocaleString('es-PE') }}.</p>
+}

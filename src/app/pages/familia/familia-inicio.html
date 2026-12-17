@@ -1,0 +1,29 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Portal familiar</div>
+    <h1>Hola, {{ auth.perfil()?.nombre }}</h1>
+    <p>Consulte la libreta digital, controles, vacunas y citas de sus niños.</p>
+  </div>
+</div>
+@if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+@if (cargando()) { <div class="cargando">Cargando…</div> }
+@else if (!ninos().length) {
+  <div class="vacio"><strong>Aún no tiene niños vinculados</strong>
+    Acérquese al servicio CRED con su DNI para que el personal verifique y vincule su cuenta.</div>
+} @else {
+  <div class="grid-3">
+    @for (n of ninos(); track n.id) {
+      <a class="card tarjeta-nino" [routerLink]="['/familia', n.id]">
+        <div class="avatar" [class.f]="n.identificacion.sexo === 'F'"><app-icono nombre="ninos" [tam]="26" /></div>
+        <h2>{{ nombre(n) }}</h2>
+        <p class="tenue">{{ edad(n) }}</p>
+        <dl class="datos">
+          <div><dt>Fecha de nacimiento</dt><dd>{{ f(n.nacimiento.fechaHora) }}</dd></div>
+          <div><dt>Código</dt><dd class="mono">{{ n.codigo }}</dd></div>
+        </dl>
+        <span class="btn btn-primario btn-bloque">Ver libreta digital <app-icono nombre="flecha" /></span>
+      </a>
+    }
+  </div>
+}
+<div class="aviso-caja" style="margin-top:1rem"><p>La información mostrada es registrada por el personal de salud. Para dudas o interpretación de resultados, consulte en el servicio CRED.</p></div>

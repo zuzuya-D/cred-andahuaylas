@@ -1,0 +1,47 @@
+{
+  "name": "cred-andahuaylas",
+  "version": "0.3.0",
+  "description": "CRED ANDAHUAYLAS – Sistema Integral de Control de Crecimiento y Desarrollo Infantil",
+  "private": true,
+  "packageManager": "npm@11.19.0",
+  "scripts": {
+    "ng": "ng",
+    "instalar": "npm install && npm --prefix functions install",
+    "emuladores": "firebase emulators:start --project demo-cred-andahuaylas",
+    "seed": "node scripts/seed-emulador.cjs --ejemplos",
+    "start": "ng serve",
+    "app": "ng serve --configuration demo",
+    "app:firebase": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test --watch=false",
+    "test:reglas": "npm --prefix functions run test:reglas",
+    "desplegar": "npm run build && firebase deploy --project prod --only hosting,firestore",
+    "desplegar:reglas": "firebase deploy --project prod --only firestore:rules,firestore:indexes",
+    "crear-superadmin": "node scripts/crear-superadmin.cjs",
+    "asignar-rol": "node scripts/asignar-rol.cjs"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "firebase": "^13.5.1",
+    "qrcode": "^1.5.4",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "write-excel-file": "^2.3.10"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "@types/qrcode": "^1.5.6",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

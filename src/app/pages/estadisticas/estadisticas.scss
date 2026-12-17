@@ -1,0 +1,11 @@
+.filtros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: .9rem; align-items: end; }
+@media (max-width: 1000px) { .filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .filtros { grid-template-columns: 1fr 1fr; } }
+.periodo-texto { font-size: .86rem; color: var(--texto-2); }
+.seccion { margin: 1.6rem 0 .8rem; font-size: 1.1rem; color: var(--petroleo); display: flex; align-items: center; gap: .6rem;
+  &::after { content: ''; flex: 1; height: 1px; background: var(--linea); } }
+.mini { margin-bottom: 1rem; }
+.indicador .formula { font-size: .72rem; color: var(--texto-3); margin-top: .4rem; line-height: 1.35; border-top: 1px dashed var(--linea); padding-top: .4rem; }
+.kpi-texto { font-size: 1.35rem !important; padding: .3rem 0; }
+h3 { font-size: .95rem; margin-bottom: .6rem; }
+.nota { margin-top: 1.5rem; font-size: .8rem; }

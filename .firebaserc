@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-cred-andahuaylas",
+    "prod": "credenfermeria-aa94b"
+  }
+}

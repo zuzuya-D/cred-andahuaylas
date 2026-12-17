@@ -1,0 +1,7 @@
+logo-hospital.png           →  Logotipo oficial del Hospital Sub Regional de Andahuaylas, solo el
+                               círculo con fondo transparente (160 × 160 px). Es el que usa el sistema.
+logo-hospital-original.png  →  Archivo original recibido el 16/12/2026 (175 × 154 px, fondo blanco).
+
+Se usa en: pantalla de ingreso, menú lateral y como ícono de la pestaña del navegador.
+Para reemplazarlo, sustituya logo-hospital.png (ideal: PNG cuadrado con fondo transparente).
+Si se elimina, el sistema muestra un espacio reservado.

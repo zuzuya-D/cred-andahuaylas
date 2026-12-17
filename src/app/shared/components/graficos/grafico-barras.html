@@ -1,0 +1,41 @@
+<div class="g">
+  <div class="g-cab">
+    <span class="g-unidad">{{ unidad() }}</span>
+    <button type="button" class="btn btn-texto btn-sm no-imprimir" (click)="verTabla.set(!verTabla())">
+      {{ verTabla() ? 'Ver gráfico' : 'Ver tabla' }}
+    </button>
+  </div>
+  @if (!datos().length) {
+    <div class="vacio"><strong>Sin datos</strong>No hay registros para el periodo y filtros seleccionados.</div>
+  } @else if (verTabla()) {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>{{ ejeX() }}</th><th class="num">{{ unidad() }}</th></tr></thead>
+      <tbody>@for (d of datos(); track d.etiqueta) { <tr><td>{{ d.etiqueta }}</td><td class="num">{{ fmt(d.valor) }}</td></tr> }</tbody>
+    </table></div>
+  } @else {
+    <div class="lienzo" (mouseleave)="hover.set(-1)">
+      <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" [attr.aria-label]="titulo()">
+        @for (t of geo().ticks; track t) {
+          <line [attr.x1]="M.l" [attr.x2]="W - M.r" [attr.y1]="geo().y(t)" [attr.y2]="geo().y(t)" class="grid" />
+          <text [attr.x]="M.l - 8" [attr.y]="geo().y(t) + 4" text-anchor="end" class="eje">{{ fmt(t) }}</text>
+        }
+        @for (d of datos(); track d.etiqueta; let i = $index) {
+          <path [attr.d]="geo().barra(i, d.valor)" class="barra" [class.activa]="hover() === i" />
+          <rect [attr.x]="geo().x(i) - geo().paso / 2" [attr.y]="M.t" [attr.width]="geo().paso" [attr.height]="H - M.t - M.b"
+            fill="transparent" (mouseenter)="hover.set(i)" />
+          @if (mostrarEtiquetaX(i)) {
+            <text [attr.x]="geo().x(i)" [attr.y]="H - M.b + 18" text-anchor="middle" class="eje">{{ d.etiqueta }}</text>
+          }
+        }
+        <line [attr.x1]="M.l" [attr.x2]="W - M.r" [attr.y1]="H - M.b" [attr.y2]="H - M.b" class="base" />
+      </svg>
+      @if (hover() >= 0) {
+        <div class="tip" [style.left.%]="(geo().x(hover()) / W) * 100">
+          <strong>{{ datos()[hover()].etiqueta }}</strong>
+          <span>{{ fmt(datos()[hover()].valor) }} {{ unidadCorta() }}</span>
+          @if (datos()[hover()].detalle) { <small>{{ datos()[hover()].detalle }}</small> }
+        </div>
+      }
+    </div>
+  }
+</div>

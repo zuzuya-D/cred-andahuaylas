@@ -1,0 +1,40 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Seguimiento clínico</div>
+    <h1>Alertas y derivaciones</h1>
+    <p>Avisos para revisión profesional. El sistema no emite diagnósticos ni ordena ingresos.</p>
+  </div>
+</div>
+<div class="grid-4">
+  @for (e of resumen(); track e.valor) {
+    <button type="button" class="kpi filtro-kpi" [class.sel]="estado() === e.valor" (click)="estado.set(estado() === e.valor ? '' : e.valor)">
+      <div class="kpi-etiqueta">{{ e.etiqueta }}</div><div class="kpi-valor">{{ e.n }}</div>
+    </button>
+  }
+</div>
+<div class="card" style="margin-top:1rem">
+  <div class="card-titulo">
+    <h2>{{ titulo() }}</h2>
+    <label class="check"><input type="checkbox" [ngModel]="verCerradas()" (ngModelChange)="verCerradas.set($event)" /> Incluir cerradas</label>
+  </div>
+  @if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+  @if (cargando()) { <div class="cargando">Cargando…</div> }
+  @else if (!filtradas().length) { <div class="vacio"><strong>Sin alertas en esta vista</strong></div> }
+  @else {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Fecha</th><th>Niño</th><th>Alerta</th><th>Origen</th><th>Servicio</th><th>Estado</th></tr></thead>
+      <tbody>
+        @for (a of filtradas(); track a.id) {
+          <tr class="clic" [routerLink]="['/ninos', a.ninoId]" [queryParams]="{ pestana: 'alertas' }">
+            <td>{{ fh(a.registradoEn) }}</td>
+            <td class="mono">{{ a.ninoCodigo }}</td>
+            <td><strong>{{ a.titulo }}</strong><br /><small class="tenue">{{ a.detalle }}</small></td>
+            <td>{{ a.origen === 'automatica' ? 'Automática' : 'Manual' }}</td>
+            <td>{{ a.servicio || '—' }}</td>
+            <td><span [class]="'badge ' + ESTADOS[a.estado].clase">{{ ESTADOS[a.estado].etiqueta }}</span></td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  }
+</div>

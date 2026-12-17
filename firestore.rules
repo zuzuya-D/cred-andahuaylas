@@ -1,0 +1,378 @@
+rules_version = '2';
+
+// CRED ANDAHUAYLAS – Reglas de seguridad de Cloud Firestore (plan gratuito Spark, sin Cloud Functions)
+//
+// El rol NO viaja en el token: se lee en cada solicitud desde usuarios/{uid}.
+//   superadmin  – configuración técnica, sin acceso clínico.
+//   admin_cred  – administración operativa y estadística del establecimiento.
+//   enfermera   – registro clínico del establecimiento.
+//   familia     – solo lectura de niños con vinculación verificada.
+// Un perfil con activo == false (desactivado o pendiente de rol) no accede a nada.
+//
+// Principios:
+//   - Nadie modifica sus propios privilegios: un usuario nunca escribe su propio perfil,
+//     salvo el autorregistro inicial como "pendiente" (sin rol y desactivado).
+//   - Los registros clínicos confirmados no se borran; las correcciones exigen motivo.
+//   - El código visible se asigna en una transacción que estas reglas verifican:
+//     correlativo exacto (+1), fecha de nacimiento, formato y unicidad.
+//   - La auditoría solo se agrega: nunca se edita ni se borra.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Sesión y perfil ----------
+    function signedIn() { return request.auth != null; }
+    function rutaUsuario(uid) { return /databases/$(database)/documents/usuarios/$(uid); }
+    function yo() { return get(rutaUsuario(request.auth.uid)).data; }
+    function activo() {
+      return signedIn() && exists(rutaUsuario(request.auth.uid)) && yo().activo == true;
+    }
+    function rol() { return yo().rol; }
+    function est() { return yo().establecimientoId; }
+    function isStaff() { return activo() && rol() in ['admin_cred', 'enfermera']; }
+    function isAdminCred() { return activo() && rol() == 'admin_cred'; }
+    function isSuper() { return activo() && rol() == 'superadmin'; }
+    function isFamilia() { return activo() && rol() == 'familia'; }
+
+    // ---------- Auxiliares ----------
+    function rutaNino(ninoId) { return /databases/$(database)/documents/ninos/$(ninoId); }
+    function ninoDoc(ninoId) { return get(rutaNino(ninoId)); }
+    function staffDelNino(ninoId) {
+      return isStaff() && ninoDoc(ninoId).data.establecimientoId == est();
+    }
+    function vinculoPath(ninoId) {
+      return /databases/$(database)/documents/vinculaciones/$(request.auth.uid + '_' + ninoId);
+    }
+    function familiaDe(ninoId) {
+      return isFamilia()
+        && exists(vinculoPath(ninoId))
+        && get(vinculoPath(ninoId)).data.estado == 'verificada';
+    }
+    function nuevo() { return request.resource.data; }
+    function cambiados() { return nuevo().diff(resource.data).affectedKeys(); }
+    function sinCambios(campos) { return !cambiados().hasAny(campos); }
+    // Sello de autoría en cada escritura del cliente.
+    function sello() {
+      return nuevo().actualizadoPor == request.auth.uid && nuevo().actualizadoEn == request.time;
+    }
+    function textoMin(valor, n) { return valor is string && valor.size() >= n; }
+
+    // ---------- Usuarios ----------
+    // rolActual: 'nuevo' (alta desde la app), null (cuenta pendiente) o el rol que ya tenía.
+    function destinoValido(n) {
+      return (n.rol == 'superadmin' && n.establecimientoId == null)
+        || (n.rol != 'superadmin' && n.establecimientoId is string
+            && exists(/databases/$(database)/documents/establecimientos/$(n.establecimientoId)));
+    }
+    function puedeAsignar(rolActual, n) {
+      return (
+          isSuper() && destinoValido(n) && (
+               (rolActual == 'nuevo' && n.rol in ['superadmin', 'admin_cred'])
+            || (rolActual == null && n.rol in ['superadmin', 'admin_cred', 'enfermera'])
+            || (rolActual in ['superadmin', 'admin_cred'] && n.rol in ['superadmin', 'admin_cred'])
+          )
+        ) || (
+          isAdminCred()
+          && (rolActual == 'nuevo' || rolActual in ['enfermera', 'familia'])
+          && n.rol in ['enfermera', 'familia']
+          && n.establecimientoId == est()
+        );
+    }
+
+    match /usuarios/{uid} {
+      allow read: if signedIn() && (
+        request.auth.uid == uid
+        || isSuper()
+        || (isAdminCred() && resource.data.establecimientoId == est())
+        // El personal busca cuentas familiares de su establecimiento para vincularlas.
+        || (isStaff() && resource.data.rol == 'familia' && resource.data.establecimientoId == est())
+      );
+
+      // 1) Autorregistro: una cuenta creada fuera de la app aparece como PENDIENTE, sin rol y desactivada.
+      allow create: if signedIn() && request.auth.uid == uid
+        && nuevo().keys().hasOnly(['nombre', 'email', 'rol', 'cargo', 'establecimientoId', 'activo', 'estado', 'origen', 'creadoPor', 'creadoEn'])
+        && nuevo().rol == null
+        && nuevo().activo == false
+        && nuevo().estado == 'pendiente'
+        && nuevo().establecimientoId == null
+        && nuevo().email == request.auth.token.email
+        && nuevo().creadoPor == uid
+        && nuevo().creadoEn == request.time;
+
+      // 2) Alta por un administrador (nunca de sí mismo).
+      allow create: if request.auth.uid != uid
+        && puedeAsignar('nuevo', nuevo())
+        && nuevo().activo == true
+        && textoMin(nuevo().nombre, 3)
+        && nuevo().email is string
+        && nuevo().creadoPor == request.auth.uid
+        && nuevo().creadoEn == request.time
+        && sello();
+
+      // 3) Cambios de rol, estado o datos por un administrador (nunca de sí mismo).
+      allow update: if request.auth.uid != uid
+        && puedeAsignar(resource.data.rol, nuevo())
+        && (resource.data.rol == null || isSuper() || resource.data.establecimientoId == est())
+        && sinCambios(['email', 'creadoPor', 'creadoEn', 'origen'])
+        && nuevo().activo is bool
+        && sello();
+
+      allow delete: if false;
+    }
+
+    // ---------- Establecimientos ----------
+    match /establecimientos/{id} {
+      allow read: if signedIn();
+      allow write: if isSuper();
+    }
+
+    // ---------- Madres y padres (sin duplicar: se reutilizan por DNI) ----------
+    match /madres/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+      allow create: if isStaff() && nuevo().establecimientoId == est() && sello();
+      allow update: if isStaff() && resource.data.establecimientoId == est()
+        && sinCambios(['establecimientoId']) && sello();
+      allow delete: if false;
+    }
+    match /padres/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+      allow create: if isStaff() && nuevo().establecimientoId == est() && sello();
+      allow update: if isStaff() && resource.data.establecimientoId == est()
+        && sinCambios(['establecimientoId']) && sello();
+      allow delete: if false;
+    }
+
+    // ---------- Código visible ----------
+    function rutaContador(fecha) { return /databases/$(database)/documents/contadores/$('codigo-' + fecha); }
+    function rutaCodigo(codigo) { return /databases/$(database)/documents/codigos/$(codigo); }
+    // AAAAMMDD de la fecha de nacimiento en hora de Lima (UTC-5, sin horario de verano).
+    function fechaLima(t) {
+      let l = t - duration.value(5, 'h');
+      return string(l.year() * 10000 + l.month() * 100 + l.day());
+    }
+    // APELLIDO-APELLIDO-AAAAMMDD-NNNN con el correlativo indicado.
+    function formatoCodigo(codigo, fecha, secuencia) {
+      return codigo is string
+        && codigo.matches('^[A-Z]+-[A-Z]+-' + fecha + '-[0-9]{4,}$')
+        && int(codigo.split('-')[3]) == secuencia;
+    }
+    // Correlativo exacto: el siguiente al último usado para esa fecha.
+    function correlativoSiguiente(fecha, secuencia) {
+      return (!exists(rutaContador(fecha)) && secuencia == 1)
+        || (exists(rutaContador(fecha)) && get(rutaContador(fecha)).data.ultimo + 1 == secuencia);
+    }
+    function datosMinimos(d) {
+      return d.get('identificacion', {}).get('sexo', '') in ['F', 'M']
+        && d.get('nacimiento', {}).get('fechaHora', null) is timestamp
+        && (textoMin(d.get('madreId', null), 1) || textoMin(d.get('excepcionMadre', null), 10));
+    }
+
+    // ---------- Niños ----------
+    match /ninos/{ninoId} {
+      allow read: if (isStaff() && resource.data.establecimientoId == est()) || familiaDe(ninoId);
+
+      // Solo borradores; el código y la confirmación siguen las reglas de abajo.
+      allow create: if isStaff()
+        && nuevo().establecimientoId == est()
+        && nuevo().estado == 'borrador'
+        && !('codigo' in nuevo())
+        && !('qrToken' in nuevo())
+        && nuevo().creadoPor == request.auth.uid
+        && sello();
+
+      // a) Edición normal (borrador libre; confirmado exige motivo).
+      allow update: if isStaff()
+        && resource.data.establecimientoId == est()
+        && sinCambios(['codigo', 'codigoSecuencia', 'codigoFecha', 'codigosAnteriores', 'estado', 'establecimientoId',
+                       'creadoPor', 'creadoEn', 'confirmadoPor', 'confirmadoEn', 'qrToken'])
+        && sello()
+        && (resource.data.estado == 'borrador' || textoMin(nuevo().motivoCambio, 4));
+
+      // b) Confirmación: asigna el código en la misma transacción que el contador y el índice de códigos.
+      allow update: if isStaff()
+        && resource.data.establecimientoId == est()
+        && resource.data.estado == 'borrador'
+        && datosMinimos(resource.data)
+        && cambiados().hasOnly(['estado', 'codigo', 'codigoFecha', 'codigoSecuencia', 'confirmadoPor', 'confirmadoEn',
+                                'qrToken', 'actualizadoPor', 'actualizadoEn'])
+        && nuevo().estado == 'confirmado'
+        && nuevo().confirmadoPor == request.auth.uid
+        && nuevo().confirmadoEn == request.time
+        && sello()
+        && textoMin(nuevo().qrToken, 32)
+        && nuevo().codigoFecha == fechaLima(resource.data.nacimiento.fechaHora)
+        && nuevo().codigoSecuencia is int
+        && formatoCodigo(nuevo().codigo, nuevo().codigoFecha, nuevo().codigoSecuencia)
+        && correlativoSiguiente(nuevo().codigoFecha, nuevo().codigoSecuencia)
+        && getAfter(rutaContador(nuevo().codigoFecha)).data.ultimo == nuevo().codigoSecuencia
+        && getAfter(rutaCodigo(nuevo().codigo)).data.ninoId == ninoId;
+
+      // c) Cambio del código tras corregir apellidos (solo Administrador CRED, con motivo).
+      //    Fecha y correlativo no cambian; el código anterior queda registrado y no vigente.
+      allow update: if isAdminCred()
+        && resource.data.establecimientoId == est()
+        && resource.data.estado == 'confirmado'
+        && cambiados().hasOnly(['codigo', 'codigosAnteriores', 'motivoCambio', 'actualizadoPor', 'actualizadoEn'])
+        && sello()
+        && textoMin(nuevo().motivoCambio, 10)
+        && formatoCodigo(nuevo().codigo, resource.data.codigoFecha, resource.data.codigoSecuencia)
+        && nuevo().codigosAnteriores == resource.data.get('codigosAnteriores', []).concat([resource.data.codigo])
+        && getAfter(rutaCodigo(nuevo().codigo)).data.ninoId == ninoId
+        && getAfter(rutaCodigo(resource.data.codigo)).data.vigente == false;
+
+      // Solo se descartan borradores; un registro confirmado nunca se borra.
+      allow delete: if isStaff()
+        && resource.data.establecimientoId == est()
+        && resource.data.estado == 'borrador';
+
+      // ---------- Registros clínicos del niño ----------
+      match /{sub}/{docId} {
+        function subPermitida() {
+          return sub in ['controles', 'hemoglobinas', 'vacunas', 'desarrollo', 'alimentacion',
+                         'suplementacion', 'evoluciones', 'citas', 'alertas'];
+        }
+        function lecturaFamiliar() {
+          return familiaDe(ninoId) && (
+            sub in ['controles', 'vacunas', 'citas', 'desarrollo']
+            || (sub == 'hemoglobinas' && resource.data.visibleFamilia == true)
+          );
+        }
+
+        allow read: if subPermitida() && (staffDelNino(ninoId) || lecturaFamiliar());
+
+        // getAfter: permite crear las alertas y la primera cita en la misma transacción de la confirmación.
+        allow create: if subPermitida()
+          && staffDelNino(ninoId)
+          && getAfter(rutaNino(ninoId)).data.estado == 'confirmado'
+          && nuevo().establecimientoId == est()
+          && nuevo().ninoId == ninoId
+          && nuevo().registradoPor == request.auth.uid
+          && nuevo().registradoEn == request.time
+          && sello();
+
+        // Citas y alertas cambian de estado; el resto solo admite correcciones con motivo.
+        allow update: if subPermitida()
+          && staffDelNino(ninoId)
+          && sinCambios(['establecimientoId', 'ninoId', 'registradoPor', 'registradoEn'])
+          && sello()
+          && (
+            (sub == 'citas')
+            || (sub == 'alertas'
+                && (nuevo().estado != 'cerrada' || textoMin(nuevo().justificacionCierre, 10)))
+            || textoMin(nuevo().motivoCorreccion, 4)
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // ---------- Contador del correlativo (solo dentro de una confirmación) ----------
+    match /contadores/{id} {
+      allow read: if isStaff();
+      allow create, update: if isStaff()
+        && nuevo().keys().hasOnly(['ultimo', 'ninoId', 'actualizadoEn'])
+        && nuevo().actualizadoEn == request.time
+        && ((resource == null && nuevo().ultimo == 1)
+            || (resource != null && nuevo().ultimo == resource.data.ultimo + 1))
+        && ninoDoc(nuevo().ninoId).data.estado == 'borrador'
+        && ninoDoc(nuevo().ninoId).data.establecimientoId == est()
+        && id == 'codigo-' + getAfter(rutaNino(nuevo().ninoId)).data.codigoFecha
+        && getAfter(rutaNino(nuevo().ninoId)).data.codigoSecuencia == nuevo().ultimo;
+      allow delete: if false;
+    }
+
+    // ---------- Índice de códigos (garantiza que un código no se repita) ----------
+    match /codigos/{codigo} {
+      allow read: if false;
+      // Nuevo código: solo si el niño queda con ese código en la misma escritura.
+      allow create: if isStaff()
+        && nuevo().keys().hasOnly(['ninoId', 'vigente', 'creadoEn'])
+        && nuevo().vigente == true
+        && nuevo().creadoEn == request.time
+        && getAfter(rutaNino(nuevo().ninoId)).data.codigo == codigo
+        && getAfter(rutaNino(nuevo().ninoId)).data.establecimientoId == est();
+      // El código anterior queda no vigente cuando el Administrador CRED lo reemplaza.
+      allow update: if isAdminCred()
+        && cambiados().hasOnly(['vigente', 'reemplazadoPor'])
+        && nuevo().vigente == false
+        && getAfter(rutaNino(resource.data.ninoId)).data.codigo == nuevo().reemplazadoPor
+        && getAfter(rutaNino(resource.data.ninoId)).data.establecimientoId == est();
+      allow delete: if false;
+    }
+
+    // ---------- Consultas de grupo (agenda, alertas y estadísticas del establecimiento) ----------
+    match /{path=**}/citas/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+    }
+    match /{path=**}/alertas/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+    }
+    match /{path=**}/controles/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+    }
+    match /{path=**}/hemoglobinas/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+    }
+    match /{path=**}/vacunas/{id} {
+      allow read: if isStaff() && resource.data.establecimientoId == est();
+    }
+
+    // ---------- Vinculaciones familiares ----------
+    match /vinculaciones/{id} {
+      allow read: if (isStaff() && resource.data.establecimientoId == est())
+        || (signedIn() && resource.data.uid == request.auth.uid);
+
+      // Verificación (o nueva verificación tras una revocación) por el personal del establecimiento.
+      allow create, update: if isStaff()
+        && id == nuevo().uid + '_' + nuevo().ninoId
+        && ninoDoc(nuevo().ninoId).data.establecimientoId == est()
+        && ninoDoc(nuevo().ninoId).data.estado == 'confirmado'
+        && nuevo().ninoCodigo == ninoDoc(nuevo().ninoId).data.codigo
+        && nuevo().establecimientoId == est()
+        && get(rutaUsuario(nuevo().uid)).data.rol == 'familia'
+        && get(rutaUsuario(nuevo().uid)).data.establecimientoId == est()
+        && nuevo().estado == 'verificada'
+        && nuevo().verificadoPor == request.auth.uid
+        && nuevo().verificadoEn == request.time
+        && textoMin(nuevo().parentesco, 3)
+        && textoMin(nuevo().verificacion, 5);
+
+      // Revocación: solo Administrador CRED, con motivo.
+      allow update: if isAdminCred()
+        && resource.data.establecimientoId == est()
+        && cambiados().hasOnly(['estado', 'revocadaPor', 'revocadaEn', 'motivoRevocacion'])
+        && nuevo().estado == 'revocada'
+        && nuevo().revocadaPor == request.auth.uid
+        && nuevo().revocadaEn == request.time
+        && textoMin(nuevo().motivoRevocacion, 10);
+
+      allow delete: if false;
+    }
+
+    // ---------- Recomendaciones educativas (requieren fuente oficial) ----------
+    match /recomendaciones/{id} {
+      allow read: if signedIn();
+      allow create, update: if isAdminCred()
+        && textoMin(nuevo().fuente, 5)
+        && textoMin(nuevo().texto, 10)
+        && nuevo().edadMinMeses is int
+        && nuevo().edadMaxMeses is int
+        && sello();
+      allow delete: if false;
+    }
+
+    // ---------- Auditoría (solo se agrega; nunca se edita ni se borra) ----------
+    match /auditoria/{id} {
+      allow read: if isSuper() || (isAdminCred() && resource.data.establecimientoId == est());
+      allow create: if activo()
+        && rol() in ['superadmin', 'admin_cred', 'enfermera']
+        && nuevo().keys().hasOnly(['accion', 'recurso', 'actor', 'establecimientoId', 'campos', 'motivo', 'detalle', 'origen', 'fecha'])
+        && nuevo().actor == request.auth.uid
+        && nuevo().fecha == request.time
+        && nuevo().origen == 'cliente'
+        && textoMin(nuevo().accion, 3)
+        && (rol() == 'superadmin' || nuevo().establecimientoId == est());
+      allow update, delete: if false;
+    }
+  }
+}

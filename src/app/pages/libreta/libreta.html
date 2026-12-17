@@ -1,0 +1,466 @@
+@if (cargando()) {
+  <div class="cargando">Cargando libreta digital…</div>
+} @else if (!nino()) {
+  <div class="aviso-caja alerta"><p>{{ error() }}</p></div>
+} @else {
+@let n = nino()!;
+<!-- ================= Cabecera de la libreta ================= -->
+<div class="cabecera card">
+  <div class="cab-avatar" [class.f]="n.identificacion.sexo === 'F'">{{ n.identificacion.sexo === 'F' ? 'F' : n.identificacion.sexo === 'M' ? 'M' : '?' }}</div>
+  <div class="cab-datos">
+    <div class="migas">Libreta digital CRED</div>
+    <h1>{{ nombre() }}</h1>
+    <div class="cab-meta">
+      <span class="codigo mono">{{ n.codigo }}</span>
+      <span><strong>Edad:</strong> {{ edadActual()?.texto ?? '—' }}</span>
+      <span><strong>Nacimiento:</strong> {{ formatoFechaHora(n.nacimiento.fechaHora) }}</span>
+      @if (n.residencia.comunidad) { <span><strong>Comunidad:</strong> {{ n.residencia.comunidad }}</span> }
+    </div>
+  </div>
+  <div class="cab-acciones no-imprimir">
+    @if (!modoFamilia) {
+      <a [routerLink]="['/ninos', n.id, 'registro']" class="btn btn-sm"><app-icono nombre="editar" [tam]="16" /> Modificar datos</a>
+    } @else {
+      <a routerLink="/familia" class="btn btn-sm"><app-icono nombre="atras" [tam]="16" /> Mis niños</a>
+    }
+    <button type="button" class="btn btn-sm" (click)="imprimir()"><app-icono nombre="imprimir" [tam]="16" /> Imprimir</button>
+  </div>
+</div>
+
+<nav class="tabs no-imprimir" aria-label="Secciones de la libreta">
+  @for (p of pestanas; track p.id) {
+    <button type="button" [class.activa]="activa() === p.id" (click)="cambiarPestana(p.id)">
+      {{ p.texto }}
+      @if (p.id === 'alertas' && alertasAbiertas().length) { <span class="badge alerta">{{ alertasAbiertas().length }}</span> }
+    </button>
+  }
+</nav>
+
+@if (error()) { <div class="aviso-caja alerta" role="alert"><p>{{ error() }}</p></div> }
+@if (mensaje()) { <div class="aviso-caja ok" role="status"><p>{{ mensaje() }}</p></div> }
+
+@switch (activa()) {
+  <!-- ================= RESUMEN ================= -->
+  @case ('resumen') {
+    <div class="grid-4">
+      <div class="kpi"><div class="kpi-etiqueta">Último peso</div>
+        <div class="kpi-valor">{{ ultimoControl()?.['pesoKg'] ?? '—' }}@if (ultimoControl()?.['pesoKg']) {<small> kg</small>}</div>
+        <div class="kpi-pie">{{ ultimoControl() ? formatoFecha($any(ultimoControl()!['fecha'])) : 'Sin controles' }}</div></div>
+      <div class="kpi"><div class="kpi-etiqueta">Última longitud / talla</div>
+        <div class="kpi-valor">{{ ultimoControl()?.['medidaCm'] ?? '—' }}@if (ultimoControl()?.['medidaCm']) {<small> cm</small>}</div>
+        <div class="kpi-pie">{{ ultimoControl()?.['tipoMedida'] === 'talla' ? 'Talla de pie' : ultimoControl() ? 'Longitud acostado' : '—' }}</div></div>
+      <div class="kpi"><div class="kpi-etiqueta">Última hemoglobina (observada)</div>
+        <div class="kpi-valor">{{ hemoglobinas()[0]?.['valorObservado'] ?? '—' }}@if (hemoglobinas()[0]) {<small> g/dL</small>}</div>
+        <div class="kpi-pie">{{ hemoglobinas()[0] ? formatoFecha($any(hemoglobinas()[0]['fecha'])) : 'Sin registros' }}</div></div>
+      <div class="kpi"><div class="kpi-etiqueta">Próxima cita</div>
+        <div class="kpi-valor kpi-fecha">{{ proximaCita() ? formatoFecha(proximaCita()!.fecha) : '—' }}</div>
+        <div class="kpi-pie">{{ proximaCita()?.tipo ?? 'Sin citas programadas' }}</div></div>
+    </div>
+
+    <div class="grid-2 mt">
+      <div class="card">
+        <h2>Datos clave</h2>
+        <dl class="datos">
+          <div><dt>Sexo</dt><dd>{{ n.identificacion.sexo === 'F' ? 'Femenino' : n.identificacion.sexo === 'M' ? 'Masculino' : '—' }}</dd></div>
+          <div><dt>Edad cronológica</dt><dd>{{ edadActual()?.texto ?? '—' }}</dd></div>
+          @if (edadCorregida()) {
+            <div><dt>Edad corregida (prematuridad)</dt><dd>{{ edadCorregida() }} <span class="pendiente-validacion">Referencial</span></dd></div>
+          }
+          <div><dt>Peso al nacer</dt><dd>{{ n.antecedentes.pesoNacerG ? n.antecedentes.pesoNacerG + ' g' : '—' }}</dd></div>
+          <div><dt>Edad gestacional</dt><dd>{{ n.antecedentes.edadGestacionalSem ? n.antecedentes.edadGestacionalSem + ' sem ' + (n.antecedentes.edadGestacionalDias ?? 0) + ' d' : '—' }}</dd></div>
+          <div><dt>Controles registrados</dt><dd>{{ controles().length }}</dd></div>
+          <div><dt>Vacunas registradas</dt><dd>{{ (reg()['vacunas'] ?? []).length }}</dd></div>
+        </dl>
+      </div>
+      @if (!modoFamilia) {
+        <div class="card">
+          <div class="card-titulo"><h2>Seguimiento</h2></div>
+          @if (alertasAbiertas().length) {
+            <div class="aviso-caja alerta"><p><strong>{{ alertasAbiertas().length }} alerta(s) abierta(s)</strong>
+              @for (a of alertasAbiertas(); track a.id) { {{ a.titulo }} ({{ ESTADOS_ALERTA[a.estado].etiqueta }})@if (!$last) {, } }</p></div>
+          } @else {
+            <div class="aviso-caja ok"><p>No hay alertas abiertas.</p></div>
+          }
+          <div class="qr-fila">
+            @if (qr()) { <img [src]="qr()" alt="Código QR de la libreta" width="120" height="120" /> }
+            <p class="tenue">El código QR abre la búsqueda de este registro solo para personal autenticado del establecimiento.
+              No contiene datos clínicos ni personales.</p>
+          </div>
+        </div>
+      } @else {
+        <div class="card">
+          <h2>Estado de seguimiento</h2>
+          <p>Los controles, vacunas y resultados que se muestran fueron registrados por el personal de salud del establecimiento.</p>
+          @if (proximaCita()) {
+            <div class="aviso-caja"><p><strong>Próxima cita: {{ formatoFecha(proximaCita()!.fecha) }}</strong>{{ proximaCita()!.tipo }}. Acuda con su DNI y la libreta.</p></div>
+          }
+          <p class="tenue">Ante cualquier duda sobre la salud de su niño o niña, consulte al personal de Enfermería.</p>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ================= DATOS PERSONALES ================= -->
+  @case ('datos') {
+    <div class="card">
+      <h2>Identificación del niño</h2>
+      <dl class="datos">
+        <div><dt>Nombres</dt><dd>{{ n.identificacion.nombres || '—' }}</dd></div>
+        <div><dt>Apellidos</dt><dd>{{ (n.identificacion.apellidoPaterno ?? '') + ' ' + (n.identificacion.apellidoMaterno ?? '') }}</dd></div>
+        <div><dt>DNI</dt><dd>{{ n.identificacion.dni || 'Pendiente' }}</dd></div>
+        <div><dt>CNV</dt><dd>{{ n.identificacion.cnv || '—' }}</dd></div>
+        <div><dt>Historia clínica</dt><dd>{{ n.identificacion.historiaClinica || '—' }}</dd></div>
+        <div><dt>Código del sistema</dt><dd class="mono">{{ n.codigo }}</dd></div>
+        @if (n.codigosAnteriores?.length) { <div><dt>Códigos anteriores</dt><dd class="mono">{{ n.codigosAnteriores!.join(', ') }}</dd></div> }
+      </dl>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Madre</h2>
+        @if (madre(); as m) {
+          <dl class="datos">
+            <div><dt>Nombre</dt><dd>{{ m.nombres }} {{ m.apellidoPaterno }} {{ m.apellidoMaterno }}</dd></div>
+            <div><dt>DNI</dt><dd>{{ m.dni || '—' }}</dd></div>
+            <div><dt>Celular</dt><dd>{{ m.celular || '—' }}</dd></div>
+            <div><dt>Idioma</dt><dd>{{ m.idioma || '—' }}</dd></div>
+          </dl>
+        } @else { <p class="tenue">{{ n.excepcionMadre ? 'Excepción: ' + n.excepcionMadre : 'Sin datos.' }}</p> }
+      </div>
+      <div class="card">
+        <h2>Padre</h2>
+        @if (padre(); as p) {
+          <dl class="datos">
+            <div><dt>Nombre</dt><dd>{{ p.nombres }} {{ p.apellidoPaterno }} {{ p.apellidoMaterno }}</dd></div>
+            <div><dt>DNI</dt><dd>{{ p.dni || '—' }}</dd></div>
+            <div><dt>Celular</dt><dd>{{ p.celular || '—' }}</dd></div>
+          </dl>
+        } @else { <p class="tenue">No registrado. Puede completarse con «Modificar datos».</p> }
+      </div>
+    </div>
+    <div class="card">
+      <h2>Residencia</h2>
+      <dl class="datos">
+        <div><dt>Dirección</dt><dd>{{ n.residencia.direccion || '—' }}</dd></div>
+        <div><dt>Comunidad</dt><dd>{{ n.residencia.comunidad || '—' }}</dd></div>
+        <div><dt>Distrito</dt><dd>{{ n.residencia.distrito || '—' }}</dd></div>
+        <div><dt>Provincia / departamento</dt><dd>{{ n.residencia.provincia }} / {{ n.residencia.departamento }}</dd></div>
+        <div><dt>Altitud de residencia</dt><dd>{{ n.residencia.altitudM != null ? n.residencia.altitudM + ' m s. n. m.' : 'No registrada' }}</dd></div>
+        <div><dt>Fuente de la altitud</dt><dd>{{ n.residencia.fuenteAltitud || '—' }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Acceso familiar (portal de madres y padres)</h2>
+      <p class="tenue">Vincule la cuenta de la madre o el padre después de verificar su identidad con su DNI. La cuenta familiar la crea el Administrador CRED.</p>
+      @if (vinculaciones().length) {
+        <div class="tabla-wrap"><table class="tabla">
+          <thead><tr><th>Correo</th><th>Parentesco</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            @for (v of vinculaciones(); track v.id) {
+              <tr>
+                <td>{{ v.email }}</td><td>{{ v.parentesco }}</td>
+                <td><span class="badge" [class.ok]="v.estado === 'verificada'">{{ v.estado === 'verificada' ? 'Verificada' : 'Revocada' }}</span></td>
+                <td class="num">@if (v.estado === 'verificada' && auth.rol() === 'admin_cred') { <button type="button" class="btn btn-peligro btn-sm" (click)="revocar(v)">Revocar</button> }</td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      }
+      <div class="grid-3 mt">
+        <div class="campo"><label for="ve">Correo de la cuenta familiar</label><input id="ve" type="email" [(ngModel)]="vinc.email" /></div>
+        <div class="campo"><label for="vp">Parentesco</label>
+          <select id="vp" [(ngModel)]="vinc.parentesco">@for (p of PARENTESCOS; track p) { <option [value]="p">{{ p }}</option> }</select></div>
+        <div class="campo"><label for="vv">Documento verificado</label><input id="vv" [(ngModel)]="vinc.verificacion" placeholder="Ej.: DNI 12345678 verificado en físico" /></div>
+      </div>
+      <div class="fila-fin"><button type="button" class="btn btn-primario" [disabled]="ocupado()" (click)="vincular()">Registrar vinculación verificada</button></div>
+    </div>
+
+    @if (auth.rol() === 'admin_cred') {
+      <div class="card">
+        <h2>Actualizar código visible</h2>
+        <p class="tenue">Use este procedimiento solo si se corrigieron los apellidos de la madre o del padre. La fecha y el correlativo se conservan; el código anterior queda registrado.</p>
+        <div class="fila">
+          <input [(ngModel)]="motivoCodigo" placeholder="Motivo (mínimo 10 caracteres)" class="flex1" />
+          <button type="button" class="btn" [disabled]="ocupado() || motivoCodigo.trim().length < 10" (click)="actualizarCodigo()">Actualizar código</button>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- ================= NACIMIENTO ================= -->
+  @case ('nacimiento') {
+    <div class="grid-2">
+      <div class="card">
+        <h2>Nacimiento</h2>
+        <dl class="datos">
+          <div><dt>Fecha y hora</dt><dd>{{ formatoFechaHora(n.nacimiento.fechaHora) }}</dd></div>
+          <div><dt>Tipo de parto</dt><dd>{{ n.nacimiento.tipoParto === 'cesarea' ? 'Cesárea' : n.nacimiento.tipoParto === 'vaginal' ? 'Vaginal' : '—' }}</dd></div>
+          <div><dt>Lugar</dt><dd>{{ n.nacimiento.establecimientoNacimiento || n.nacimiento.lugar || '—' }}</dd></div>
+        </dl>
+      </div>
+      <div class="card">
+        <h2>Antecedentes perinatales</h2>
+        <dl class="datos">
+          <div><dt>Edad gestacional</dt><dd>{{ n.antecedentes.edadGestacionalSem ? n.antecedentes.edadGestacionalSem + ' sem ' + (n.antecedentes.edadGestacionalDias ?? 0) + ' d' : '—' }}</dd></div>
+          <div><dt>Peso al nacer</dt><dd>{{ n.antecedentes.pesoNacerG ? n.antecedentes.pesoNacerG + ' g' : '—' }}</dd></div>
+          <div><dt>Longitud</dt><dd>{{ n.antecedentes.longitudCm ? n.antecedentes.longitudCm + ' cm' : '—' }}</dd></div>
+          <div><dt>Perímetro cefálico</dt><dd>{{ n.antecedentes.perimetroCefalicoCm ? n.antecedentes.perimetroCefalicoCm + ' cm' : '—' }}</dd></div>
+          <div><dt>Apgar 1′ / 5′</dt><dd>{{ n.antecedentes.apgar1 ?? '—' }} / {{ n.antecedentes.apgar5 ?? '—' }}</dd></div>
+          <div><dt>Reanimación</dt><dd>{{ n.antecedentes.reanimacion === 'si' ? 'Sí' : n.antecedentes.reanimacion === 'no' ? 'No' : '—' }}</dd></div>
+          <div><dt>Complicaciones</dt><dd>{{ n.antecedentes.complicaciones || '—' }}</dd></div>
+          <div><dt>Condición</dt><dd>{{ n.antecedentes.condicion || '—' }}</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Atención inmediata</h2>
+      <div class="procs">
+        @for (p of PROCEDIMIENTOS.items; track p.clave) {
+          <div class="proc"><span>{{ p.etiqueta }}</span><span class="badge" [class]="'badge ' + textoProc(p.clave).clase">{{ textoProc(p.clave).etiqueta }}</span></div>
+        }
+      </div>
+      @if (n.atencionInmediata.observaciones) { <p class="mt"><strong>Observaciones:</strong> {{ n.atencionInmediata.observaciones }}</p> }
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Hospitalización</h2>
+        @if (n.hospitalizacion.requiere) {
+          <dl class="datos">
+            <div><dt>Servicio</dt><dd>{{ n.hospitalizacion.servicio || '—' }}</dd></div>
+            <div><dt>Ingreso</dt><dd>{{ formatoFechaHora(n.hospitalizacion.fechaIngreso) }}</dd></div>
+            <div><dt>Motivo</dt><dd>{{ n.hospitalizacion.motivo || '—' }}</dd></div>
+            <div><dt>Intervenciones</dt><dd>{{ n.hospitalizacion.intervenciones || '—' }}</dd></div>
+            <div><dt>Traslados</dt><dd>{{ n.hospitalizacion.traslado || '—' }}</dd></div>
+          </dl>
+        } @else { <p class="tenue">No requirió hospitalización.</p> }
+      </div>
+      <div class="card">
+        <h2>Alta</h2>
+        <dl class="datos">
+          <div><dt>Fecha</dt><dd>{{ formatoFecha(n.alta.fecha) }}</dd></div>
+          <div><dt>Condición</dt><dd>{{ n.alta.condicion || '—' }}</dd></div>
+          <div><dt>Alimentación</dt><dd>{{ n.alta.alimentacion || '—' }}</dd></div>
+          <div><dt>Indicaciones</dt><dd>{{ n.alta.indicaciones || '—' }}</dd></div>
+        </dl>
+      </div>
+    </div>
+    <app-registros-tabla [ninoId]="n.id" sub="evoluciones" titulo="Evolución clínica" [campos]="camposEvolucion"
+      [registros]="reg()['evoluciones'] ?? []" [editable]="editable" textoNuevo="Registrar evolución"
+      textoVacio="Registre aquí la evolución durante la hospitalización." (guardado)="recargar('evoluciones')" />
+  }
+
+  <!-- ================= CONTROLES ================= -->
+  @case ('controles') {
+    <app-registros-tabla [ninoId]="n.id" sub="controles" titulo="Controles CRED y antropometría" [campos]="camposControl"
+      [registros]="controles()" [calculadas]="calcControl" [editable]="editable" textoNuevo="Registrar control"
+      [iniciales]="{ tipoMedida: (edadActual()?.mesesTotales ?? 0) < 24 ? 'longitud' : 'talla' }" (guardado)="recargar('controles')">
+      <div class="aviso-caja aviso"><p><strong>Indicadores antropométricos en validación</strong>
+        Las clasificaciones peso/edad, talla/edad, peso/talla, IMC/edad y PC/edad se calcularán con los patrones OMS y la NTS N.º 238-MINSA/DGIESP-2025
+        cuando las tablas oficiales estén incorporadas y validadas por Enfermería. Se registran los valores medidos sin clasificar.</p></div>
+    </app-registros-tabla>
+  }
+
+  <!-- ================= CRECIMIENTO ================= -->
+  @case ('crecimiento') {
+    <div class="aviso-caja"><p>Gráficos con las mediciones registradas en los controles CRED. Pase el cursor sobre un punto para ver la fecha, la edad y la fuente.
+      @if (!modoFamilia) { Las curvas de referencia OMS se incorporarán tras la validación normativa. }</p></div>
+    <div class="grid-2">
+      <div class="card"><h2>Peso</h2><app-grafico-linea [puntos]="serieP()" unidad="Peso (kg)" unidadCorta="kg" titulo="Evolución del peso" /></div>
+      <div class="card"><h2>Longitud / talla</h2><app-grafico-linea [puntos]="serieT()" unidad="Longitud o talla (cm)" unidadCorta="cm" titulo="Evolución de la longitud o talla" /></div>
+      <div class="card"><h2>Perímetro cefálico</h2><app-grafico-linea [puntos]="seriePC()" unidad="Perímetro cefálico (cm)" unidadCorta="cm" titulo="Evolución del perímetro cefálico" /></div>
+      <div class="card"><h2>Hemoglobina observada</h2><app-grafico-linea [puntos]="serieHb()" unidad="Hemoglobina observada (g/dL)" unidadCorta="g/dL" titulo="Evolución de la hemoglobina" /></div>
+    </div>
+  }
+
+  <!-- ================= DESARROLLO ================= -->
+  @case ('desarrollo') {
+    <app-registros-tabla [ninoId]="n.id" sub="desarrollo" titulo="Evaluación del desarrollo" [campos]="camposDesarrollo"
+      [registros]="reg()['desarrollo'] ?? []" [editable]="editable" textoNuevo="Registrar evaluación" (guardado)="recargar('desarrollo')">
+      <div class="aviso-caja aviso"><p><strong>Instrumentos pendientes de validación</strong>
+        Los instrumentos e hitos de evaluación del desarrollo deben configurarse según la NTS N.º 238-MINSA/DGIESP-2025. Por ahora se registra el resultado que determina el profesional.</p></div>
+    </app-registros-tabla>
+  }
+
+  <!-- ================= VACUNAS ================= -->
+  @case ('vacunas') {
+    <app-registros-tabla [ninoId]="n.id" sub="vacunas" titulo="Vacunas aplicadas" [campos]="camposVacuna"
+      [registros]="reg()['vacunas'] ?? []" [editable]="editable" textoNuevo="Registrar vacuna" (guardado)="recargar('vacunas')">
+      @if (!modoFamilia) {
+        <div class="aviso-caja aviso"><p><strong>Catálogo pendiente de contraste</strong>
+          La lista de vacunas y el esquema por edad deben validarse con el Calendario Nacional de Vacunación vigente. El sistema aún no calcula vacunas pendientes.</p></div>
+      }
+    </app-registros-tabla>
+  }
+
+  <!-- ================= HEMOGLOBINA ================= -->
+  @case ('hemoglobina') {
+    <app-registros-tabla [ninoId]="n.id" sub="hemoglobinas" titulo="Dosaje de hemoglobina" [campos]="camposHb"
+      [registros]="hemoglobinas()" [calculadas]="calcHb" [editable]="editable" textoNuevo="Registrar hemoglobina"
+      [fijos]="fijosHb" [iniciales]="{ altitudResidenciaM: n.residencia.altitudM ?? null, fuenteAltitud: n.residencia.fuenteAltitud ?? '', visibleFamilia: false }"
+      (guardado)="recargar('hemoglobinas')">
+      @if (!modoFamilia) {
+        <div class="aviso-caja aviso"><p><strong>Ajuste por altitud y clasificación pendientes de validación normativa</strong>
+          Se registra la hemoglobina <em>observada</em> y la altitud de <em>residencia</em> del niño. El valor ajustado y la clasificación se calcularán
+          con la fórmula y los puntos de corte de la NTS N.º 213-MINSA/DGIESP-2024 y sus modificatorias (RM N.º 429-2024-MINSA) una vez verificados.</p></div>
+      } @else {
+        <p class="tenue">Resultados autorizados por el personal de salud. Para su interpretación, consulte con Enfermería.</p>
+      }
+    </app-registros-tabla>
+  }
+
+  <!-- ================= ALIMENTACIÓN ================= -->
+  @case ('alimentacion') {
+    <app-registros-tabla [ninoId]="n.id" sub="alimentacion" titulo="Alimentación" [campos]="camposAlimentacion"
+      [registros]="reg()['alimentacion'] ?? []" [editable]="editable" textoNuevo="Registrar alimentación" (guardado)="recargar('alimentacion')" />
+  }
+
+  <!-- ================= SUPLEMENTACIÓN ================= -->
+  @case ('suplementacion') {
+    <app-registros-tabla [ninoId]="n.id" sub="suplementacion" titulo="Suplementación" [campos]="camposSuplementacion"
+      [registros]="reg()['suplementacion'] ?? []" [editable]="editable" textoNuevo="Registrar entrega" (guardado)="recargar('suplementacion')">
+      <div class="aviso-caja aviso"><p><strong>Sin reglas automáticas</strong>
+        Los esquemas de suplementación y tratamiento de anemia se implementarán solo con validación normativa y profesional.</p></div>
+    </app-registros-tabla>
+  }
+
+  <!-- ================= CITAS ================= -->
+  @case ('citas') {
+    @if (editable) {
+      <div class="card">
+        <h2>Programar cita</h2>
+        <div class="grid-3">
+          <div class="campo"><label for="cf">Fecha</label><input id="cf" type="date" [(ngModel)]="nuevaCita.fecha" /></div>
+          <div class="campo"><label for="ct">Tipo</label>
+            <select id="ct" [(ngModel)]="nuevaCita.tipo">@for (t of TIPOS_CITA; track t) { <option [value]="t">{{ t }}</option> }</select></div>
+          <div class="campo"><label for="cn">Nota</label><input id="cn" [(ngModel)]="nuevaCita.nota" /></div>
+        </div>
+        <div class="fila-fin"><button type="button" class="btn btn-primario" [disabled]="ocupado()" (click)="programarCita()"><app-icono nombre="agenda" /> Programar</button></div>
+      </div>
+    }
+    @if (reprog.cita) {
+      <div class="card destacado">
+        <h2>Reprogramar cita del {{ formatoFecha(reprog.cita.fecha) }}</h2>
+        <div class="grid-2">
+          <div class="campo"><label for="rf">Nueva fecha</label><input id="rf" type="date" [(ngModel)]="reprog.fecha" /></div>
+          <div class="campo"><label for="rn">Motivo</label><input id="rn" [(ngModel)]="reprog.nota" /></div>
+        </div>
+        <div class="fila-fin">
+          <button type="button" class="btn" (click)="reprog = { cita: null, fecha: '', nota: '' }">Cancelar</button>
+          <button type="button" class="btn btn-primario" [disabled]="ocupado()" (click)="reprogramar()">Reprogramar</button>
+        </div>
+      </div>
+    }
+    <div class="card">
+      <h2>Citas</h2>
+      @if (!citas().length) { <div class="vacio"><strong>Sin citas</strong></div> } @else {
+        <div class="tabla-wrap"><table class="tabla">
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Estado</th><th>Nota</th>@if (editable) { <th></th> }</tr></thead>
+          <tbody>
+            @for (c of citas(); track c.id) {
+              <tr>
+                <td>{{ formatoFecha(c.fecha) }}</td><td>{{ c.tipo }}</td>
+                <td><span [class]="'badge ' + ESTADOS_CITA[c.estado].clase">{{ ESTADOS_CITA[c.estado].etiqueta }}</span></td>
+                <td>{{ c.nota || '—' }}</td>
+                @if (editable) {
+                  <td class="num acciones-cita">
+                    @if (c.estado === 'programada') {
+                      <button type="button" class="btn btn-sm" (click)="estadoCita(c, 'atendida')">Atendida</button>
+                      <button type="button" class="btn btn-sm" (click)="estadoCita(c, 'no_asistio')">No asistió</button>
+                      <button type="button" class="btn btn-sm" (click)="reprog = { cita: c, fecha: '', nota: '' }">Reprogramar</button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      }
+    </div>
+  }
+
+  <!-- ================= ALERTAS ================= -->
+  @case ('alertas') {
+    <div class="aviso-caja"><p>Las alertas son avisos para la revisión del profesional. El sistema no emite diagnósticos ni ordena ingresos; la decisión clínica corresponde al profesional autorizado.</p></div>
+    @if (gestion.alerta) {
+      <div class="card destacado">
+        <h2>Gestionar: {{ gestion.alerta.titulo }}</h2>
+        <div class="grid-2">
+          <div class="campo"><label for="ge">Nuevo estado</label>
+            <select id="ge" [(ngModel)]="gestion.estado">@for (e of listaEstadosAlerta; track e.valor) { <option [value]="e.valor">{{ e.etiqueta }}</option> }</select></div>
+          <div class="campo"><label for="gs">Servicio de derivación</label>
+            <select id="gs" [(ngModel)]="gestion.servicio"><option value="">Ninguno</option>@for (s of SERVICIOS; track s) { <option [value]="s">{{ s }}</option> }</select></div>
+          <div class="campo span-2"><label for="gn">Nota de seguimiento</label><textarea id="gn" [(ngModel)]="gestion.nota"></textarea></div>
+          @if (gestion.estado === 'cerrada') {
+            <div class="campo span-2"><label for="gj">Justificación del cierre<span class="req">*</span></label><textarea id="gj" [(ngModel)]="gestion.justificacion"></textarea></div>
+          }
+        </div>
+        <div class="fila-fin">
+          <button type="button" class="btn" (click)="gestion.alerta = null">Cancelar</button>
+          <button type="button" class="btn btn-primario" [disabled]="ocupado()" (click)="guardarGestion()">Guardar</button>
+        </div>
+      </div>
+    }
+    <div class="card">
+      <h2>Alertas del niño</h2>
+      @if (!alertas().length) { <div class="vacio"><strong>Sin alertas registradas</strong></div> }
+      @for (a of alertas(); track a.id) {
+        <div class="alerta-item">
+          <div class="alerta-cab">
+            <span [class]="'badge ' + ESTADOS_ALERTA[a.estado].clase">{{ ESTADOS_ALERTA[a.estado].etiqueta }}</span>
+            <strong>{{ a.titulo }}</strong>
+            <span class="tenue">{{ a.origen === 'automatica' ? 'Automática' : 'Manual' }} · {{ formatoFechaHora(a.registradoEn) }}</span>
+            @if (a.servicio) { <span class="badge info"><app-icono nombre="derivar" [tam]="12" /> {{ a.servicio }}</span> }
+            <span class="espaciador"></span>
+            @if (a.estado !== 'cerrada') { <button type="button" class="btn btn-sm" (click)="abrirGestion(a)">Gestionar</button> }
+          </div>
+          <p>{{ a.detalle }}</p>
+          <ol class="linea-tiempo">
+            @for (h of a.historial; track $index) {
+              <li><span>{{ formatoFechaHora(h.fecha) }}</span> {{ ESTADOS_ALERTA[h.estado].etiqueta }}@if (h.servicio) { → {{ h.servicio }} }@if (h.nota) { — {{ h.nota }} }</li>
+            }
+          </ol>
+          @if (a.justificacionCierre) { <p class="tenue">Cierre: {{ a.justificacionCierre }}</p> }
+        </div>
+      }
+    </div>
+    <div class="card">
+      <h2>Registrar alerta manual</h2>
+      <div class="grid-2">
+        <div class="campo"><label for="at">Motivo</label><input id="at" [(ngModel)]="nuevaAlerta.titulo" placeholder="Ej.: Ganancia de peso insuficiente según evaluación" /></div>
+        <div class="campo"><label for="ad">Detalle</label><input id="ad" [(ngModel)]="nuevaAlerta.detalle" /></div>
+      </div>
+      <div class="fila-fin"><button type="button" class="btn btn-primario" [disabled]="ocupado()" (click)="crearAlerta()">Registrar alerta</button></div>
+    </div>
+  }
+
+  <!-- ================= HISTORIAL ================= -->
+  @case ('historial') {
+    <div class="card">
+      <h2>Historial cronológico</h2>
+      @if (!historial().length) { <div class="vacio"><strong>Sin eventos</strong></div> }
+      <ol class="historial">
+        @for (h of historial(); track $index) {
+          <li><span class="h-fecha">{{ formatoFecha(h.fecha) }}</span><span class="badge info">{{ h.tipo }}</span><span>{{ h.detalle }}</span></li>
+        }
+      </ol>
+    </div>
+  }
+
+  <!-- ================= RECOMENDACIONES (familia) ================= -->
+  @case ('recomendaciones') {
+    @if (!recomendacionesEdad().length) {
+      <div class="vacio"><strong>Aún no hay recomendaciones publicadas para esta edad</strong>
+        El establecimiento publicará recomendaciones educativas con respaldo oficial.</div>
+    }
+    <div class="grid-2">
+      @for (r of recomendacionesEdad(); track r.id) {
+        <div class="card recomendacion">
+          <span class="badge info">{{ r.tema }}</span>
+          <p class="mt">{{ r.texto }}</p>
+          <small>Fuente: {{ r.fuente }}</small>
+        </div>
+      }
+    </div>
+  }
+}
+}

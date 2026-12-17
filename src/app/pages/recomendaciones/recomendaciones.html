@@ -1,0 +1,40 @@
+<div class="page-header">
+  <div>
+    <div class="migas">Portal familiar</div>
+    <h1>Recomendaciones educativas</h1>
+    <p>Contenido general que verán las familias según la edad del niño. Cada recomendación debe citar su fuente oficial.</p>
+  </div>
+</div>
+<div class="card">
+  <h2>{{ form.id ? 'Editar recomendación' : 'Nueva recomendación' }}</h2>
+  <div class="grid-4">
+    <div class="campo span-2"><label for="t">Tema</label><select id="t" [(ngModel)]="form.tema">@for (t of TEMAS; track t) { <option [value]="t">{{ t }}</option> }</select></div>
+    <div class="campo"><label for="mi">Edad desde (meses)</label><input id="mi" type="number" min="0" step="1" [(ngModel)]="form.edadMinMeses" /></div>
+    <div class="campo"><label for="ma">Edad hasta (meses)</label><input id="ma" type="number" min="0" step="1" [(ngModel)]="form.edadMaxMeses" /></div>
+    <div class="campo span-todo"><label for="tx">Texto para las familias</label><textarea id="tx" [(ngModel)]="form.texto"></textarea></div>
+    <div class="campo span-todo"><label for="fu">Fuente oficial<span class="req">*</span></label>
+      <input id="fu" [(ngModel)]="form.fuente" placeholder="Documento, numeral y enlace oficial (MINSA / OMS)" /></div>
+    <label class="check"><input type="checkbox" [(ngModel)]="form.publicada" /> Publicar en el portal familiar</label>
+  </div>
+  @if (error()) { <div class="aviso-caja alerta" style="margin-top:1rem"><p>{{ error() }}</p></div> }
+  <div class="fila-fin">
+    @if (form.id) { <button type="button" class="btn" (click)="nuevo()">Cancelar</button> }
+    <button type="button" class="btn btn-primario" (click)="guardar()">Guardar</button>
+  </div>
+</div>
+<div class="card">
+  <h2>Recomendaciones registradas</h2>
+  @if (!lista().length) { <div class="vacio"><strong>Sin recomendaciones</strong>Registre contenido con respaldo oficial.</div> }
+  @else {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Tema</th><th>Edad (meses)</th><th>Texto</th><th>Fuente</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        @for (r of lista(); track r.id) {
+          <tr><td>{{ r.tema }}</td><td>{{ r.edadMinMeses }}–{{ r.edadMaxMeses }}</td><td>{{ r.texto }}</td><td><small>{{ r.fuente }}</small></td>
+            <td><span class="badge" [class.ok]="r.publicada">{{ r.publicada ? 'Publicada' : 'Borrador' }}</span></td>
+            <td><button type="button" class="btn btn-sm" (click)="editar(r)">Editar</button></td></tr>
+        }
+      </tbody>
+    </table></div>
+  }
+</div>

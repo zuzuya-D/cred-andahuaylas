@@ -1,0 +1,31 @@
+.cabecera { display: flex; gap: 1.1rem; align-items: center; flex-wrap: wrap;
+  background: linear-gradient(120deg, var(--blanco-calido) 60%, #e6f1f6 100%); }
+.cab-avatar { width: 58px; height: 58px; border-radius: 14px; background: var(--azul-suave); color: var(--azul);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.3rem; flex: none;
+  &.f { background: #f1e6ef; color: #7a3b6c; } }
+.cab-datos { flex: 1; min-width: 240px; h1 { margin-bottom: .35rem; } }
+.cab-meta { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .86rem; color: var(--texto-2); align-items: center;
+  strong { color: var(--texto); font-weight: 600; } }
+.codigo { background: var(--celeste); color: var(--petroleo); font-weight: 700; padding: .15rem .5rem; border-radius: 5px; font-size: .82rem; }
+.cab-acciones { display: flex; gap: .5rem; flex-wrap: wrap; }
+.migas { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: var(--texto-2); }
+.tabs .badge { margin-left: .3rem; }
+.mt { margin-top: 1rem; }
+.kpi-valor small { font-size: .9rem; font-weight: 600; color: var(--texto-2); }
+.kpi-fecha { font-size: 1.35rem !important; padding: .3rem 0; }
+.qr-fila { display: flex; gap: 1rem; align-items: center; margin-top: .5rem; img { border-radius: 8px; border: 1px solid var(--linea); } }
+.procs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .5rem;
+  .proc { display: flex; justify-content: space-between; gap: .5rem; align-items: center; padding: .5rem .7rem;
+    background: #f4f8fa; border-radius: 6px; font-size: .88rem; } }
+.destacado { border-color: var(--azul); box-shadow: 0 0 0 3px rgba(29, 78, 137, .12); }
+.acciones-cita { white-space: nowrap; .btn { margin-left: .25rem; } }
+.alerta-item { border: 1px solid var(--linea); border-radius: var(--radio-sm); padding: .85rem 1rem; margin-bottom: .75rem; background: #fff;
+  p { margin: .4rem 0; font-size: .9rem; } }
+.alerta-cab { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; .espaciador { flex: 1; } .tenue { font-size: .8rem; } }
+.linea-tiempo { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .8rem; color: var(--texto-2);
+  span { font-variant-numeric: tabular-nums; color: var(--texto-3); } }
+.historial { list-style: none; margin: 0; padding: 0;
+  li { display: flex; gap: .8rem; align-items: center; padding: .55rem 0; border-bottom: 1px solid #e6edf2; font-size: .9rem; flex-wrap: wrap; }
+  .h-fecha { width: 92px; font-variant-numeric: tabular-nums; color: var(--texto-2); } }
+.flex1 { flex: 1; min-width: 220px; }
+.recomendacion small { color: var(--texto-2); }

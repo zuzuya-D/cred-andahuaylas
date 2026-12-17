@@ -1,0 +1,35 @@
+<div class="page-header"><div><div class="migas">Configuración técnica</div><h1>Establecimientos</h1>
+  <p>Cada usuario y cada registro clínico pertenece a un establecimiento; los datos no se comparten entre establecimientos.</p></div></div>
+@if (error()) { <div class="aviso-caja alerta"><p>{{ error() }}</p></div> }
+<div class="card">
+  <h2>{{ editando() ? 'Editar establecimiento' : 'Nuevo establecimiento' }}</h2>
+  <div class="grid-3">
+    <div class="campo"><label for="eid">Identificador</label><input id="eid" [(ngModel)]="form.id" [disabled]="editando()" placeholder="ej.: hsr-andahuaylas" />
+      <span class="ayuda">Minúsculas y guiones. No se puede cambiar.</span></div>
+    <div class="campo span-2"><label for="en">Nombre</label><input id="en" [(ngModel)]="form.nombre" /></div>
+    <div class="campo"><label for="er">Código RENIPRESS</label><input id="er" [(ngModel)]="form.codigoRenipress" /></div>
+    <div class="campo"><label for="ed">Departamento</label><input id="ed" [(ngModel)]="form.departamento" /></div>
+    <div class="campo"><label for="ep">Provincia</label><input id="ep" [(ngModel)]="form.provincia" /></div>
+    <div class="campo"><label for="edi">Distrito</label><input id="edi" [(ngModel)]="form.distrito" /></div>
+    <div class="campo"><label for="ea">Altitud del establecimiento (m)</label><input id="ea" type="number" [(ngModel)]="form.altitudM" />
+      <span class="ayuda">Referencial. El ajuste de hemoglobina usa la altitud de residencia del niño.</span></div>
+    <label class="check"><input type="checkbox" [(ngModel)]="form.activo" /> Activo</label>
+  </div>
+  <div class="fila-fin">
+    @if (editando()) { <button type="button" class="btn" (click)="nuevo()">Cancelar</button> }
+    <button type="button" class="btn btn-primario" (click)="guardar()">Guardar</button>
+  </div>
+</div>
+<div class="card">
+  <div class="tabla-wrap"><table class="tabla">
+    <thead><tr><th>Identificador</th><th>Nombre</th><th>RENIPRESS</th><th>Ubicación</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+      @for (e of lista(); track e.id) {
+        <tr><td class="mono">{{ e.id }}</td><td>{{ e.nombre }}</td><td>{{ e.codigoRenipress || '—' }}</td>
+          <td>{{ e.distrito }}, {{ e.provincia }}, {{ e.departamento }}</td>
+          <td><span class="badge" [class.ok]="e.activo">{{ e.activo ? 'Activo' : 'Inactivo' }}</span></td>
+          <td><button type="button" class="btn btn-sm" (click)="editar(e)">Editar</button></td></tr>
+      }
+    </tbody>
+  </table></div>
+</div>

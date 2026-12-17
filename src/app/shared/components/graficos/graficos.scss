@@ -1,0 +1,19 @@
+.g-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: .25rem; }
+.g-unidad { font-size: .78rem; color: var(--texto-2); font-weight: 600; }
+.lienzo { position: relative; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+.grid { stroke: #e1e9ef; stroke-width: 1; }
+.base { stroke: #9fb3c3; stroke-width: 1; }
+.eje { font-size: 11px; fill: var(--texto-2); font-family: var(--fuente); }
+.barra { fill: var(--petroleo-claro); transition: fill .12s; }
+.barra.activa { fill: var(--azul); }
+.linea { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.punto { fill: var(--azul); stroke: var(--blanco-calido); stroke-width: 2; transition: r .1s; }
+.cruz { stroke: #9fb3c3; stroke-dasharray: 3 3; }
+.tip {
+  position: absolute; top: 0; transform: translateX(-50%); pointer-events: none;
+  background: #10293a; color: #fff; border-radius: 6px; padding: .45rem .6rem; font-size: .78rem;
+  display: flex; flex-direction: column; gap: .1rem; white-space: nowrap; z-index: 2;
+  box-shadow: 0 4px 14px rgba(0,0,0,.2);
+  small { color: #c7d6e2; font-size: .74rem; }
+}

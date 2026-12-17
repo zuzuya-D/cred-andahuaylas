@@ -1,0 +1,143 @@
+<div class="pantalla">
+  <!-- Panel institucional -->
+  <section class="institucional" aria-label="Identificación institucional">
+    <div class="inst-superior">
+      <app-logo-hospital [alto]="88" />
+      <div class="inst-hospital">
+        <span>Hospital Sub Regional de Andahuaylas</span>
+        <small>Área de Enfermería · Apurímac, Perú</small>
+      </div>
+    </div>
+
+    <div class="inst-centro">
+      <span class="sello">Servicio de Control de Crecimiento y Desarrollo</span>
+      <h1>CRED ANDAHUAYLAS</h1>
+      <p class="subtitulo">Sistema Integral de Control de Crecimiento y Desarrollo Infantil</p>
+      <ul class="puntos">
+        <li><app-icono nombre="libro" [tam]="18" /> Libreta digital del niño y la niña</li>
+        <li><app-icono nombre="regla" [tam]="18" /> Registro de crecimiento, desarrollo y vacunas</li>
+        <li><app-icono nombre="corazon" [tam]="18" /> Seguimiento materno-infantil integral</li>
+      </ul>
+    </div>
+
+    <!-- Trazo decorativo sobrio: curva de crecimiento -->
+    <svg class="curvas" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 200 C120 190 220 150 320 110 S500 40 600 30" />
+      <path d="M0 210 C140 200 240 170 340 135 S510 70 600 62" />
+      <path d="M0 218 C160 212 260 190 360 160 S520 100 600 95" />
+    </svg>
+  </section>
+
+  <!-- Formulario -->
+  <section class="acceso">
+    <div class="tarjeta">
+      <div class="tarjeta-cab">
+        <div class="logo-movil"><app-logo-hospital [alto]="56" /></div>
+        @if (modo() === 'ingreso' && demo && vistaDemo() === 'roles') {
+          <span class="etiqueta-demo">Modo demostración</span>
+          <h2>Elija un rol para ingresar</h2>
+          <p>Datos ficticios en el emulador local. Ingrese con un clic para probar cada perfil.</p>
+        } @else if (modo() === 'ingreso') {
+          <h2>Iniciar sesión</h2>
+          <p>Ingrese con la cuenta asignada por el establecimiento.</p>
+        } @else {
+          <h2>Recuperar contraseña</h2>
+          <p>Le enviaremos un enlace a su correo registrado.</p>
+        }
+      </div>
+
+      @if (motivo() === 'inactividad' && modo() === 'ingreso' && !error()) {
+        <div class="aviso-caja aviso" role="status">
+          <p>Su sesión se cerró por inactividad para proteger la información.</p>
+        </div>
+      }
+      @if (error()) {
+        <div class="aviso-caja alerta" role="alert"><p>{{ error() }}</p></div>
+      }
+      @if (mensaje()) {
+        <div class="aviso-caja ok" role="status"><p>{{ mensaje() }}</p></div>
+      }
+
+      @if (modo() === 'ingreso' && demo && vistaDemo() === 'roles') {
+        <div class="roles-demo" role="list">
+          @for (u of demo.usuarios; track u.rol) {
+            <button type="button" class="rol-demo" role="listitem" (click)="ingresarComo(u)" [disabled]="enviando()">
+              <span class="rol-icono"><app-icono [nombre]="ICONO_ROL[u.rol]" [tam]="20" /></span>
+              <span class="rol-texto">
+                <strong>{{ u.titulo }}</strong>
+                <small>{{ u.descripcion }}</small>
+              </span>
+              <span class="rol-ir">
+                @if (rolIngresando() === u.rol) { Ingresando… } @else { <app-icono nombre="flecha" [tam]="18" /> }
+              </span>
+            </button>
+          }
+        </div>
+        <button type="button" class="btn btn-texto btn-bloque" (click)="vistaDemo.set('correo')">
+          Ingresar con correo y contraseña
+        </button>
+      } @else if (modo() === 'ingreso') {
+        <form (ngSubmit)="ingresar()" novalidate>
+          <div class="campo">
+            <label for="email">Correo electrónico</label>
+            <div class="con-icono">
+              <app-icono nombre="correo" />
+              <input id="email" name="email" type="email" autocomplete="username" [(ngModel)]="email"
+                placeholder="usuario@correo.com" required />
+            </div>
+          </div>
+          <div class="campo">
+            <label for="clave">Contraseña</label>
+            <div class="con-icono">
+              <app-icono nombre="candado" />
+              <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
+                [(ngModel)]="clave" required />
+              <button type="button" class="ver" (click)="verClave.set(!verClave())"
+                [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                [attr.aria-pressed]="verClave()">
+                <app-icono [nombre]="verClave() ? 'ojoNo' : 'ojo'" />
+              </button>
+            </div>
+          </div>
+          <div class="fila-olvido">
+            <button type="button" class="enlace" (click)="cambiarModo('recuperar')">¿Olvidó su contraseña?</button>
+          </div>
+          <button type="submit" class="btn btn-primario btn-bloque btn-grande" [disabled]="enviando()">
+            {{ enviando() ? 'Verificando…' : 'Ingresar al sistema' }}
+          </button>
+          @if (demo) {
+            <button type="button" class="btn btn-texto btn-bloque" (click)="vistaDemo.set('roles')">
+              <app-icono nombre="atras" /> Volver al acceso rápido por rol
+            </button>
+          }
+        </form>
+      } @else {
+        <form (ngSubmit)="recuperar()" novalidate>
+          <div class="campo">
+            <label for="email2">Correo electrónico</label>
+            <div class="con-icono">
+              <app-icono nombre="correo" />
+              <input id="email2" name="email" type="email" autocomplete="username" [(ngModel)]="email" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primario btn-bloque btn-grande" [disabled]="enviando()">
+            {{ enviando() ? 'Enviando…' : 'Enviar enlace' }}
+          </button>
+          <button type="button" class="btn btn-texto btn-bloque" (click)="cambiarModo('ingreso')">
+            <app-icono nombre="atras" /> Volver al inicio de sesión
+          </button>
+        </form>
+      }
+
+      <div class="privacidad">
+        <app-icono nombre="escudo" [tam]="16" />
+        <p>Acceso exclusivo para personal autorizado y familias con vinculación verificada.
+          La información de salud está protegida conforme a la Ley N.º 29733.</p>
+      </div>
+    </div>
+
+    <footer>
+      © {{ anio }} Hospital Sub Regional de Andahuaylas · Área de Enfermería – Servicio CRED
+    </footer>
+  </section>
+</div>

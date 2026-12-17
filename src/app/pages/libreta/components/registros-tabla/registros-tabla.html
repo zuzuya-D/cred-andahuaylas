@@ -1,0 +1,83 @@
+<div class="card">
+  <div class="card-titulo">
+    <h2>{{ titulo() }}</h2>
+    @if (editable() && !formAbierto()) {
+      <button type="button" class="btn btn-primario btn-sm" (click)="abrir()"><app-icono nombre="nuevo" [tam]="16" /> {{ textoNuevo() }}</button>
+    }
+  </div>
+  <ng-content />
+
+  @if (formAbierto()) {
+    <div class="formulario">
+      <h3>{{ editandoId() ? 'Corregir registro' : textoNuevo() }}</h3>
+      <div class="grid-3">
+        @for (c of campos(); track c.clave) {
+          <div class="campo" [class.span-2]="c.ancho === 2 || c.tipo === 'area'">
+            @if (c.tipo === 'check') {
+              <label class="check"><input type="checkbox" [(ngModel)]="modelo[c.clave]" /> {{ c.etiqueta }}</label>
+            } @else {
+              <label [for]="'f-' + c.clave">{{ c.etiqueta }}@if (c.requerido) {<span class="req">*</span>}</label>
+              @switch (c.tipo) {
+                @case ('fecha') { <input [id]="'f-' + c.clave" type="date" [(ngModel)]="modelo[c.clave]" /> }
+                @case ('numero') {
+                  <div class="unidad-wrap"><input [id]="'f-' + c.clave" type="number" [step]="c.paso ?? 'any'" [(ngModel)]="modelo[c.clave]" /><span>{{ c.unidad }}</span></div>
+                }
+                @case ('area') { <textarea [id]="'f-' + c.clave" [(ngModel)]="modelo[c.clave]"></textarea> }
+                @case ('opciones') {
+                  <select [id]="'f-' + c.clave" [(ngModel)]="modelo[c.clave]">
+                    <option value="">Seleccione…</option>
+                    @for (o of opciones(c); track o.valor) { <option [value]="o.valor">{{ o.etiqueta }}</option> }
+                  </select>
+                }
+                @default { <input [id]="'f-' + c.clave" [(ngModel)]="modelo[c.clave]" /> }
+              }
+            }
+            @if (c.ayuda) { <span class="ayuda">{{ c.ayuda }}</span> }
+          </div>
+        }
+        @if (editandoId()) {
+          <div class="campo span-todo">
+            <label for="f-motivo">Motivo de la corrección<span class="req">*</span></label>
+            <input id="f-motivo" [(ngModel)]="motivo" placeholder="Queda registrado en la auditoría" />
+          </div>
+        }
+      </div>
+      @if (avisos().length) {
+        <div class="aviso-caja aviso mt"><div><strong>Verifique la digitación</strong><ul>@for (a of avisos(); track a) { <li>{{ a }}</li> }</ul></div></div>
+      }
+      @if (error()) { <div class="aviso-caja alerta mt"><p>{{ error() }}</p></div> }
+      <div class="fila-fin">
+        <button type="button" class="btn" (click)="cerrar()">Cancelar</button>
+        <button type="button" class="btn btn-primario" [disabled]="guardando()" (click)="guardar()">
+          <app-icono nombre="guardar" /> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (!registros().length) {
+    <div class="vacio"><strong>Sin registros</strong>{{ textoVacio() }}</div>
+  } @else {
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr>
+        @for (c of columnas(); track c.clave) { <th [class.num]="c.tipo === 'numero'">{{ c.etiqueta }}@if (c.unidad) { ({{ c.unidad }}) }</th> }
+        @for (k of calculadas(); track k.titulo) { <th>{{ k.titulo }}</th> }
+        @if (editable()) { <th></th> }
+      </tr></thead>
+      <tbody>
+        @for (r of registros(); track r.id) {
+          <tr>
+            @for (c of columnas(); track c.clave) { <td [class.num]="c.tipo === 'numero'">{{ mostrar(c, r) }}</td> }
+            @for (k of calculadas(); track k.titulo) { <td><span [class]="k.clase ? k.clase(r) : ''">{{ k.valor(r) }}</span></td> }
+            @if (editable()) {
+              <td class="num">
+                @if (r.motivoCorreccion) { <span class="badge aviso" [title]="'Corregido: ' + r.motivoCorreccion">Corregido</span> }
+                <button type="button" class="btn btn-texto btn-sm" (click)="corregir(r)" title="Corregir con motivo"><app-icono nombre="editar" [tam]="15" /></button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  }
+</div>
